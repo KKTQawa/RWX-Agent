@@ -1,0 +1,53 @@
+
+# RWX 评测模板
+$TemplatePath = "X:\game\RWX\agent-operation\prompt_single_independent.md"
+
+# DSH 工作目录
+$WorkDir = "X:\game\RWX-multiagent"
+
+function Start-RwxEvaluation {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    # 关键：在启动子进程之前，将当前模板完整读取到内存
+    $promptSnapshot = [System.IO.File]::ReadAllText(
+        (Resolve-Path $TemplatePath)
+    )
+
+    if ([string]::IsNullOrWhiteSpace($promptSnapshot)) {
+        throw "Prompt template is empty."
+    }
+
+    # 将快照传入独立 PowerShell Job，随后并行执行 DSH
+    Start-Job -Name $Name -ArgumentList $promptSnapshot, $WorkDir -ScriptBlock {
+        param($Prompt, $WorkingDirectory)
+
+        Set-Location $WorkingDirectory
+
+        $Prompt | & dsh --profile headless -
+
+        if ($LASTEXITCODE -ne 0) {
+            throw "DSH exited with code $LASTEXITCODE"
+        }
+    }
+}
+# 第一次：读取当前模板，启动评测 001
+$j1 = Start-RwxEvaluation -Name "rwx-001"
+
+# 修改 evaluation.md 中的地图、阵营、评测要求等内容
+
+# 第二次：读取修改后的模板，启动评测 002
+$j2 = Start-RwxEvaluation -Name "rwx-002"
+
+# 再次修改 evaluation.md
+
+# 第三次：启动评测 003
+$j3 = Start-RwxEvaluation -Name "rwx-003"
+
+
+dsh --profile headless `
+    --permission-mode danger-full-access `
+    --approval-policy never `
+    "$(Get-Content 'X:\game\RWX\agent-operation\prompt_single_independent.md' -Raw)"

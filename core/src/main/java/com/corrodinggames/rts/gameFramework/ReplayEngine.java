@@ -49,6 +49,13 @@ public class ReplayEngine {
     String replayFilePath;
     /* JADX INFO: renamed from: u */
     boolean isReplaying;
+    /**
+     * True once playback has consumed the recording's end block. The engine keeps the world running
+     * at 0.25x afterwards, so this is the only signal a verifier has for "the replay is over";
+     * {@link #e()} clears it whenever a replay is opened or closed.
+     */
+    public volatile boolean playbackFinished;
+    public final RwxReplayPresentation rwxPresentation = new RwxReplayPresentation();
     /* JADX INFO: renamed from: w */
     ReplayCommand nextCommand;
 
@@ -287,6 +294,8 @@ public class ReplayEngine {
                     this.gameOutputStream = null;
                 }
                 this.isStopped = false;
+                this.playbackFinished = false;
+                this.rwxPresentation.reset();
                 this.P = false;
                 this.isReplaying = false;
                 this.replayFilePath = null;
@@ -430,7 +439,20 @@ public class ReplayEngine {
             this.replayVersion = i2;
             this.replayName = utf2;
             this.gameInputStream.readBoolean();
-            this.gameInputStream.startBlockNamed("gamesave");
+            // New recordings put the world's deterministic-random seed immediately before the save.
+            // Without restoring it, every Utility.getDeterministicRandom* call (projectile spread,
+            // AI jitter, spawn placement) differs from the live game and the replay diverges as soon
+            // as the first such value is consumed. Old replays start directly with "gamesave".
+            String firstBlock = this.gameInputStream.startBlockAndGetName();
+            int replayGlobalSeed = Integer.MIN_VALUE;
+            if ("seed".equals(firstBlock)) {
+                replayGlobalSeed = this.gameInputStream.readInt();
+                this.gameInputStream.d("seed");
+                firstBlock = this.gameInputStream.startBlockAndGetName();
+            }
+            if (!"gamesave".equals(firstBlock)) {
+                throw new IOException("Replay initial save block missing, found: " + firstBlock);
+            }
             this.hasGameSetupRead = false;
             this.N = true;
             a("Loading replay initial save");
@@ -438,6 +460,13 @@ public class ReplayEngine {
             com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.replayLoaded();
             this.N = false;
             this.gameInputStream.d("gamesave");
+            if (gameEngine.playerTeam != null && !gameEngine.playerTeam.isSpectatorTeamColor()) {
+                this.rwxPresentation.setViewTeamId(gameEngine.playerTeam.teamId);
+            }
+            if (replayGlobalSeed != Integer.MIN_VALUE) {
+                gameEngine.globalSeed = replayGlobalSeed;
+                a("Restored deterministic seed: " + replayGlobalSeed);
+            }
             if (!this.hasGameSetupRead) {
                 a("ReplayEngine: --- No game setup read ----");
                 gameEngine.networkEngine.roomSettings.noNukes = true;
@@ -532,6 +561,16 @@ public class ReplayEngine {
         return this.P && this.isReplaying;
     }
 
+    /**
+     * Checksum mismatches observed while playing a replay back, and zero for a clean recording.
+     *
+     * <p>Read-only hook for the rollout verifier: a replayed recording that keeps matching the live
+     * checksums is the only proof that a fast run produced a replay equivalent to a realtime one.</p>
+     */
+    public int getDesyncCount() {
+        return this.desyncCount;
+    }
+
     public String getReplayFilePath() {
         return this.replayFilePath;
     }
@@ -542,6 +581,15 @@ public class ReplayEngine {
     }
 
     public void d(String str) {
+        PlayerTeam team = GameEngine.getInstance().playerTeam;
+        d(str, team == null || team.isSpectatorTeamColor() ? -1 : team.teamId);
+    }
+
+    public void setRecordingOutcome(String outcome) {
+        if (isRecording()) this.rwxPresentation.setRecordedOutcome(RwxReplayPresentation.Outcome.fromWire(outcome));
+    }
+
+    public void d(String str, int viewTeamId) {
         a("Recording replay to: " + str);
         if (this.P) {
             if (this.isReplaying) {
@@ -577,9 +625,19 @@ public class ReplayEngine {
             this.gameOutputStream.writeInt(96);
             this.gameOutputStream.writeStringUTF(gameEngine.getVersionString());
             this.gameOutputStream.writeBoolean(gameEngine.isDemo);
+            // Persist the seed used by Utility.getDeterministicRandom*. It is world state, not a
+            // room setting, and playback must resume with exactly the live sequence.
+            this.gameOutputStream.startBlock("seed");
+            this.gameOutputStream.writeInt(gameEngine.globalSeed);
+            this.gameOutputStream.endBlock("seed");
             this.gameOutputStream.startBlock("gamesave");
             gameEngine.gameSaver.writeSaveToStream(this.gameOutputStream);
             this.gameOutputStream.endBlock("gamesave");
+            if (viewTeamId >= 0) {
+                this.gameOutputStream.startBlock(RwxReplayPresentation.VIEW_BLOCK);
+                this.gameOutputStream.writeInt(viewTeamId);
+                this.gameOutputStream.endBlock(RwxReplayPresentation.VIEW_BLOCK);
+            }
             this.dataOutputStream.flush();
             this.replayWriter = new ReplayWriter(this);
             this.writerThread = new Thread(this.replayWriter);
@@ -598,6 +656,16 @@ public class ReplayEngine {
     public boolean h() throws IOException {
         GameEngine gameEngine = GameEngine.getInstance();
         String strStartBlockAndGetName = this.gameInputStream.startBlockAndGetName();
+        if (RwxReplayPresentation.VIEW_BLOCK.equals(strStartBlockAndGetName)) {
+            this.rwxPresentation.setViewTeamId(this.gameInputStream.readInt());
+            this.gameInputStream.d(strStartBlockAndGetName);
+            return true;
+        }
+        if (RwxReplayPresentation.RESULT_BLOCK.equals(strStartBlockAndGetName)) {
+            this.rwxPresentation.setRecordedOutcome(RwxReplayPresentation.Outcome.fromWire(this.gameInputStream.readUTF()));
+            this.gameInputStream.d(strStartBlockAndGetName);
+            return true;
+        }
         if ("rc".equals(strStartBlockAndGetName)) {
             this.commandId++;
             ReplayCommand replayCommand = new ReplayCommand();
@@ -748,10 +816,13 @@ public class ReplayEngine {
             gameEngine.gameUI.messageManager.addMessage(VariableScope.nullOrMissingString, "Replay has ended");
             if (!gameEngine.isGameStarted) {
                 this.isStopped = true;
+                this.playbackFinished = true;
                 gameEngine.gameSpeed = 0.25f;
-                GameEngine.getInstance().gameUI.startGameEndSequence();
+                this.rwxPresentation.finish(gameEngine);
+                gameEngine.gameUI.showReplayEnd();
             } else {
                 this.isStopped = false;
+                this.playbackFinished = true;
                 this.P = false;
                 this.isReplaying = false;
                 EditorOrBuilder editorOrBuilder = gameEngine.gameUI.getEditorOrBuilder();

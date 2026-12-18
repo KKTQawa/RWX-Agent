@@ -228,7 +228,7 @@ public final class RwxDelivery {
             EventPage page = RwxEventProcessor.query(feed.events, feed.gameTimeMillis,
                     EventQuery.since(ALERT_TYPES, cursor.seq, false), limit);
             int total = feed.events.size();
-            if (mode.quietWhenEmpty() && total == 0) {
+            if ((mode.quietWhenEmpty() || command == RwxCliCommands.Command.MISSION_START) && total == 0) {
                 // Nothing happened: attach nothing and leave the cursor untouched, so the next real
                 // digest still reports the time since the last thing that mattered.
                 return attach(reply, warning, null);

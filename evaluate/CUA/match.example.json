@@ -1,0 +1,16 @@
+{
+  "name": "cua-1v1-whale",
+  "map": "Whale_[2p]_[By Tstis]",
+  "seats": {
+    "1": {
+      "role": "medium",
+      "team": 2
+    },
+    "2": {
+      "role": "Player",
+      "team": 1
+    }
+  },
+  "fog": "los",
+  "income": 2
+}

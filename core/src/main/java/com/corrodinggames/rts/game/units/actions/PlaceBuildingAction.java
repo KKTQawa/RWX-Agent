@@ -157,7 +157,7 @@ public class PlaceBuildingAction extends AbstractUnitAction {
     /* JADX INFO: renamed from: g */
     public boolean isNotAvailable(BaseUnit baseUnit) {
         GameEngine gameEngine = GameEngine.getInstance();
-        if (((getUnitType() == UnitTypeEnum.AntiNukeLaucher || getUnitType() == UnitTypeEnum.NukeLaucher) && gameEngine.isInGameOrLobby() && gameEngine.networkEngine.roomSettings.noNukes) || getUnitType().w()) {
+        if (((getUnitType() == UnitTypeEnum.AntiNukeLaucher || getUnitType() == UnitTypeEnum.NukeLaucher) && gameEngine.areNukesDisabled()) || getUnitType().w()) {
             return true;
         }
         return super.isNotAvailable(baseUnit);

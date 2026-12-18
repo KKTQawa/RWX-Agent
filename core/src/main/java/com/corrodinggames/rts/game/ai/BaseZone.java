@@ -1,5 +1,7 @@
 package com.corrodinggames.rts.game.ai;
 
+import com.corrodinggames.rts.game.ai.strategy.AiBuildingScoreTable;
+import com.corrodinggames.rts.game.ai.strategy.RwxOriginalAiTuning;
 import com.corrodinggames.rts.game.map.MapTile;
 import com.corrodinggames.rts.game.units.*;
 import com.corrodinggames.rts.game.units.actions.AbstractUnitAction;
@@ -355,6 +357,15 @@ public class BaseZone extends AIStrategyNode {
                     }
                 }
                 float f2 = -2.0f;
+                // RWX 钩子：参数化打分表接管。表为 null 或未 enable 时整段原版分支原样执行（含随机数消耗）。
+                // 带标签的块只为了能整段跳过原版；块内缩进保持原样，减少与上游的 diff。
+                rwxBuildingScore: {
+                    AiBuildingScoreTable rwxScores = this.aiController.rwxBuildingScoreTable();
+                    if (rwxScores != null && rwxScores.isEnabled()) {
+                        f2 = rwxScores.score(this, this.aiController, unitType2, z,
+                                iCountUnitsOfType, iAssignTaskToUnitTypeOnCommand, iCountEnemyUnitsInRange);
+                        break rwxBuildingScore;
+                    }
                 if (unitType2.p() && !z) {
                     int i = iCountUnitsOfType;
                     if (findClosestResource() != null && Utility.getRandomIntInRange(0, 100) < 90) {
@@ -435,7 +446,7 @@ public class BaseZone extends AIStrategyNode {
                         f2 = 0.07f / ((0.2f * iAssignTaskToUnitTypeOnCommand) + iCountUnitsOfType);
                     }
                 }
-                if (unitType2 == UnitTypeEnum.AntiNukeLaucher && ((!gameEngine.isInGameOrLobby() || !gameEngine.networkEngine.roomSettings.noNukes) && this.aiController.credits > 2200.0d && iAssignTaskToUnitTypeOnCommand < 4)) {
+                if (unitType2 == UnitTypeEnum.AntiNukeLaucher && (!gameEngine.areNukesDisabled() && this.aiController.credits > 2200.0d && iAssignTaskToUnitTypeOnCommand < 4)) {
                     if (iAssignTaskToUnitTypeOnCommand == 0) {
                         f2 = 0.06f;
                     } else if (iCountUnitsOfType < 1) {
@@ -443,24 +454,11 @@ public class BaseZone extends AIStrategyNode {
                     }
                 }
                 if (z) {
-                    CustomUnitConfig customUnitConfig2 = (CustomUnitConfig) unitType2;
-                    if (!customUnitConfig2.disableUse && ((iAssignTaskToUnitTypeOnCommand < customUnitConfig2.maxGlobal || customUnitConfig2.maxGlobal == -1) && (iCountUnitsOfType < customUnitConfig2.maxEachBase || customUnitConfig2.maxEachBase == -1))) {
-                        f2 = customUnitConfig2.buildPriority;
-                        if (iCountUnitsOfType < customUnitConfig2.recommendedInEachBaseNum) {
-                            f2 = customUnitConfig2.recommendedInEachBasePriorityIfUnmet;
-                        }
-                        if (iCountUnitsOfType == 0) {
-                            f2 += customUnitConfig2.nonInBaseExtraPriority;
-                        }
-                        if (iAssignTaskToUnitTypeOnCommand == 0) {
-                            f2 += customUnitConfig2.nonGlobalExtraPriority;
-                        }
-                        if (unitType2.p() && findClosestResource() == null) {
-                            f2 = -2.0f;
-                        }
-                    }
+                    f2 = this.aiController.rwxFabricatorTuning().scoreCustomBuilding((CustomUnitConfig) unitType2,
+                            iCountUnitsOfType, iAssignTaskToUnitTypeOnCommand, f2, () -> findClosestResource() != null);
                 }
-                if (this.aiController.isHardOrAboveDifficulty() && unitType2 == UnitTypeEnum.experimentalLandFactory && this.aiController.credits > 15000.0d) {
+                // RWX 钩子（第 8 条）：难度门槛多认一个开关，其余原版。
+                if ((this.aiController.isHardOrAboveDifficulty() || this.aiController.rwxImpossibleBranches().experimentalLandFactoryUnlocked()) && unitType2 == UnitTypeEnum.experimentalLandFactory && this.aiController.credits > 15000.0d) {
                     if (iAssignTaskToUnitTypeOnCommand == 0) {
                         f2 = 0.04f;
                     }
@@ -468,6 +466,7 @@ public class BaseZone extends AIStrategyNode {
                         f2 = 0.03f;
                     }
                 }
+                } // rwxBuildingScore
                 if (adjuster != null) {
                     f2 = adjuster.adjust(unitType2, f2);
                 }
@@ -872,7 +871,9 @@ public class BaseZone extends AIStrategyNode {
 
     /* JADX INFO: renamed from: a */
     private boolean tryBuildFromStrategy(UnitBuildStrategy unitBuildStrategy, boolean z) {
-        Iterator it = unitBuildStrategy.getShuffledUnits().iterator();
+        Iterator it = (unitBuildStrategy == this.aiController.fabricatorUnitBuildStrategy
+                && this.aiController.rwxOriginalTuning() != RwxOriginalAiTuning.ORIGINAL
+                ? unitBuildStrategy.rwxWeightedBuildOrder() : unitBuildStrategy.getShuffledUnits()).iterator();
         while (it.hasNext()) {
             if (buildUnit(((UnitBuildPriority) it.next()).unitType, z)) {
                 return true;
@@ -1314,6 +1315,16 @@ public class BaseZone extends AIStrategyNode {
         }
     }
 
+    /**
+     * RWX 钩子：复刻原版一次经济节拍（updateZone → updateZoneStrategy → 资源分归零），
+     * 让自定义策略可以只改频率、不碰选点/选型。resourceScore 是包内字段，外部无法直接读。
+     */
+    public void rwxRunEconomyTick() {
+        this.updateZone(this.resourceScore);
+        this.updateZoneStrategy(this.resourceScore);
+        this.resourceScore = 0.0f;
+    }
+
     /* JADX INFO: renamed from: d */
     public void updateZoneStrategy(float f) {
         UnitType bestBuildingToBuild;
@@ -1341,7 +1352,14 @@ public class BaseZone extends AIStrategyNode {
         }
         if (this.defensiveScore <= 0.0f) {
             this.defensiveScore = 270 + (this.strategyId % 15);
-            if (this.aiController.isInsaneDifficulty()) {
+            float rwxBuildingInterval = this.aiController.rwxOriginalBuildingIntervalFrames();
+            // RWX 钩子（第 6 条）：自定义表优先，否则原版 Impossible 分支
+            if (rwxBuildingInterval > 0f) {
+                this.defensiveScore = rwxBuildingInterval + (this.strategyId % 15);
+            } else if (this.aiController.rwxImpossibleBranches().isEnabled()) {
+                this.defensiveScore = this.aiController.rwxImpossibleBranches().defensiveScoreBase()
+                        + (this.strategyId % 15);
+            } else if (this.aiController.isInsaneDifficulty()) {
                 this.defensiveScore = SlickToAndroidKeycodes.AndroidCodes.KEYCODE_BUTTON_3 + (this.strategyId % 15);
             }
             if (this.lastFoundBuildingPriority < 0.2d) {
@@ -1357,7 +1375,7 @@ public class BaseZone extends AIStrategyNode {
                     && ((this.lastFoundBuildingPriority > 0.8d || this.aiController.hasCredits(1300.0d)) && ((this.lastFoundBuildingPriority > 0.4d || this.aiController.hasCredits(1700.0d)) && ((this.lastFoundBuildingPriority > 0.2d || this.aiController.hasCredits(2100.0d)) && ((this.lastFoundBuildingPriority > 0.1d || this.aiController.hasCredits(2800.0d)) && ((this.lastFoundBuildingPriority > 0.05d || this.aiController.hasCredits(3100.0d)) && (this.lastFoundBuildingPriority > 0.01d || this.aiController.hasCredits(4800.0d)))))))) {
                 this.numberOfLandUnits++;
                 if (!tryBuildUnit(bestBuildingToBuild)) {
-                    this.defensiveScore -= 120.0f;
+                    this.defensiveScore -= this.aiController.rwxV4Tuning().buildingFailureBackoffFrames();
                     this.numberOfAirUnits++;
                 }
             }
@@ -1403,11 +1421,21 @@ public class BaseZone extends AIStrategyNode {
         if (!this.aiController.hasCredits(800.0d) && !this.isUnderAttack && this.reclaimScore > 1.2f) {
             this.reclaimScore = 1.2f;
         }
-        if (this.reclaimScore > 3.5f) {
-            this.reclaimScore = 3.5f;
+        RwxOriginalAiTuning rwxTuning = this.aiController.rwxOriginalTuning();
+        RwxOriginalAiTuning.Production rwxProduction = rwxTuning.production();
+        if (this.reclaimScore > rwxProduction.scoreCap()) {
+            this.reclaimScore = rwxProduction.scoreCap();
         }
-        for (int i = 0; i < 12; i++) {
-            tryBuildCombatUnits(this.aiController.overridesUnitProduction());
+        // 每轮上限由“谁拥有这个数字”决定：v3 的 reference 表或 overrides.combatUnitProduction。
+        // 两者都没有时保持 0（原版：只受 attempts 和 reclaimScore 约束）。
+        boolean rwxCapOn = rwxTuning != RwxOriginalAiTuning.ORIGINAL
+                || this.aiController.overridesCombatUnitProduction();
+        int rwxCap = rwxCapOn ? this.aiController.rwxCombatUnitsPerCycle() : 0;
+        int rwxBuilt = 0;
+        for (int i = 0; i < rwxProduction.attempts(); i++) {
+            if (!this.aiController.hasCredits(rwxProduction.reserveCredits())) return;
+            if (tryBuildCombatUnits(this.aiController.overridesUnitProduction())
+                    && ++rwxBuilt == rwxCap) return;
             if (this.reclaimScore < 3.0f) {
                 return;
             }
@@ -1432,13 +1460,17 @@ public class BaseZone extends AIStrategyNode {
     }
 
     /** Keep the original transport selection when a custom AI owns other unit production. */
-    private void tryBuildCombatUnits(boolean transportOnly) {
+    private boolean tryBuildCombatUnits(boolean transportOnly) {
         UnitMovementType unitMovementType;
         BaseUnit closestEnemyUnit;
         int iCountIdleCombatUnits = countIdleCombatUnits();
         int i = 12;
         int i2 = 50;
-        if (this.aiController.isInsaneDifficulty()) {
+        // RWX 钩子（第 7 条，单位数闸门）：自定义表优先，否则原版 Impossible 分支
+        if (this.aiController.rwxImpossibleBranches().isEnabled()) {
+            i2 = this.aiController.rwxImpossibleBranches().productionIdleUnitsLimit();
+            i = this.aiController.rwxImpossibleBranches().productionWaterUnitsLimit();
+        } else if (this.aiController.isInsaneDifficulty()) {
             i2 = 65;
             i = 16;
         }
@@ -1464,7 +1496,7 @@ public class BaseZone extends AIStrategyNode {
         } else {
             unitMovementType = UnitMovementType.AIR;
         }
-        if ((this.aiController.hasCredits(1300.0d) && this.reclaimScore >= 1.0f) || (this.aiController.hasCredits(300.0d) && this.reclaimScore >= 3.0f)) {
+        if (this.aiController.rwxOriginalTuning().production().permits(this.aiController.credits, this.reclaimScore)) {
             if (!transportOnly && this.aiController.isPathfindingOverloaded() && this.aiController.buildingCount < i && Utility.getRandomInt(100) < 35) {
                 addRandomUnitTypesForBuild(arrayList, this.aiController.seaUnitBuildStrategy, null, 2);
                 if (zA) {
@@ -1517,13 +1549,14 @@ public class BaseZone extends AIStrategyNode {
                     if (this.aiController.isNonCombatCustomUnit(baseUnitFindAttackDamageSource)) {
                         this.lastTimeAttackedByEnemy = 1000.0f;
                         this.aiController.attackCooldownTimer++;
-                        return;
+                        return true;
                     }
-                    return;
+                    return true;
                 }
                 this.numberOfBuildings++;
             }
         }
+        return false;
     }
 
     /* JADX INFO: renamed from: a */

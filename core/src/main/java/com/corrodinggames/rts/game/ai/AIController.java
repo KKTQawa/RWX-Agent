@@ -3,11 +3,16 @@ package com.corrodinggames.rts.game.ai;
 import com.corrodinggames.rts.game.PlayerTeam;
 import com.corrodinggames.rts.game.ai.behaviors.AIBehavior;
 import com.corrodinggames.rts.game.ai.behaviors.AIBehaviorType;
+import com.corrodinggames.rts.game.ai.strategy.AiBuildingScoreTable;
 import com.corrodinggames.rts.game.ai.strategy.AiContext;
 import com.corrodinggames.rts.game.ai.strategy.AiDefinition;
+import com.corrodinggames.rts.game.ai.strategy.AiImpossibleBranches;
 import com.corrodinggames.rts.game.ai.strategy.AiPhase;
 import com.corrodinggames.rts.game.ai.strategy.AiRegistry;
 import com.corrodinggames.rts.game.ai.strategy.AiRuntime;
+import com.corrodinggames.rts.game.ai.strategy.RwxOriginalAiTuning;
+import com.corrodinggames.rts.game.ai.strategy.RwxAiV4Tuning;
+import com.corrodinggames.rts.game.ai.strategy.RwxFabricatorTuning;
 import com.corrodinggames.rts.game.units.*;
 import com.corrodinggames.rts.game.units.actions.AbstractUnitAction;
 import com.corrodinggames.rts.game.units.actions.ActionId;
@@ -36,6 +41,7 @@ import io.github.rwx.render.canvas.Paint;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -93,9 +99,104 @@ public final class AIController extends PlayerTeam {
         return customAiRuntime != null && customAiRuntime.overridesUnitProduction();
     }
 
+    /**
+     * True when only combat units are configured: the original AI keeps producing builders,
+     * harvesters and transports <em>and</em> keeps its own combat pipeline — the config only
+     * replaces the per-unit priority used inside that pipeline.
+     */
+    public boolean overridesCombatUnitProduction() {
+        return customAiRuntime != null && customAiRuntime.overridesCombatUnitProduction();
+    }
+
+    /**
+     * RWX：把配置里的单位权重灌进原版选兵表。
+     *
+     * <p>只改 {@link UnitBuildStrategy#getUnitPriority} 的返回值，原版的移动类型配比、资金门槛、
+     * 空闲节流、寻路规避和候选采样全部照旧跑，因此“权重”是唯一的变量。</p>
+     */
+    public void rwxApplyCombatUnitWeights(Map<String, Float> weights) {
+        UnitBuildStrategy[] strategies = {
+                builderUnitBuildStrategy, landUnitBuildStrategy, airUnitBuildStrategy,
+                seaUnitBuildStrategy, experimentalUnitBuildStrategy, antiNukeUnitBuildStrategy,
+                baseDefenseUnitBuildStrategy, scoutUnitBuildStrategy,
+                fabricatorUnitBuildStrategy, extractorUnitBuildStrategy,
+        };
+        for (UnitBuildStrategy strategy : strategies) {
+            if (strategy != null) strategy.rwxSetWeightOverride(weights);
+        }
+    }
+
+    /** Combat = a non-building, non-builder, non-transport unit the original AI would queue. */
+    public boolean isCombatUnitTypeForOverride(UnitType type) {
+        if (type == null || type.isBuildingUnit() || type.l()) return false;
+        BaseUnit prototype = BaseUnit.findAttackDamageSource(type);
+        return !(prototype instanceof OrderableUnit) || !((OrderableUnit) prototype).canTransportUnits();
+    }
+
+    /** 自定义建造节拍期间置 true，让策略自己发出的建造订单不被上面的拦截吃掉。 */
+    private boolean rwxCustomBuildingTick;
+
+    /** 原版建造节拍的限流计时（帧）。0 表示不限流。 */
+    private float rwxBuildingTimer;
+
+    private float rwxBuildingAttemptFrames() {
+        return customAiRuntime == null ? 0f : customAiRuntime.buildingAttemptFrames();
+    }
+
+    /** 上次跑升级段的 tick，用于可选的 intervalFrames 冷却。 */
+    private int rwxUpgradeLastTick = -1000000;
+    private float rwxUpgradePassElapsed;
+
+    RwxOriginalAiTuning rwxOriginalTuning() {
+        return customAiRuntime == null ? RwxOriginalAiTuning.ORIGINAL : customAiRuntime.originalTuning();
+    }
+
+    RwxAiV4Tuning rwxV4Tuning() {
+        return rwxOriginalTuning().v4();
+    }
+
+    float rwxOriginalBuildingIntervalFrames() {
+        return customAiRuntime == null ? 0f : customAiRuntime.originalBuildingIntervalFrames();
+    }
+
+    private double rwxUpgradeBankCredits() {
+        return customAiRuntime == null ? 4100.0d : customAiRuntime.upgradeBankCredits();
+    }
+
+    private float rwxUpgradeIntervalFrames() {
+        return customAiRuntime == null ? 0f : customAiRuntime.upgradeIntervalFrames();
+    }
+
+    private int rwxUpgradeMaxPerCycle() {
+        return customAiRuntime == null ? 0 : customAiRuntime.upgradeMaxPerCycle();
+    }
+
+    /** 原版战斗单位每周期生产上限（默认 12 = productionAttemptsPerCycle，等价于原版不限制）。 */
+    public int rwxCombatUnitsPerCycle() {
+        return customAiRuntime == null ? 12 : customAiRuntime.combatUnitsPerCycle();
+    }
+
+    public void rwxSetCustomBuildingTick(boolean on) {
+        this.rwxCustomBuildingTick = on;
+    }
+
     /** True when the selected custom policy owns building choice, placement and construction. */
     public boolean overridesBuildingProduction() {
         return customAiRuntime != null && customAiRuntime.overridesBuildingProduction();
+    }
+
+    /** 参数化建筑打分表；null（默认）或未 enable 时走原版硬编码分支。 */
+    public AiBuildingScoreTable rwxBuildingScoreTable() {
+        return customAiRuntime == null ? null : customAiRuntime.buildingScoreTable();
+    }
+
+    public RwxFabricatorTuning rwxFabricatorTuning() {
+        return customAiRuntime == null ? RwxFabricatorTuning.ORIGINAL : customAiRuntime.fabricatorTuning();
+    }
+
+    /** 原版 Impossible 的 7 个分支；无自定义 AI 时是共享的原版实例（行为不变）。 */
+    public AiImpossibleBranches rwxImpossibleBranches() {
+        return customAiRuntime == null ? AiImpossibleBranches.ORIGINAL : customAiRuntime.rwxImpossibleBranches();
     }
 
     /** True when the selected custom policy owns the upgrade draw instead of the original lottery. */
@@ -400,7 +501,7 @@ public final class AIController extends PlayerTeam {
 
     /* JADX INFO: renamed from: ah */
     public boolean isPathfindingOverloaded() {
-        if (GameEngine.getInstance().pathfindingEngine.airCostMap.i > 3000) {
+        if (GameEngine.getInstance().pathfindingEngine.airCostMap.i > rwxV4Tuning().pathfindingOverloadThreshold()) {
             return true;
         }
         return false;
@@ -1385,8 +1486,21 @@ public final class AIController extends PlayerTeam {
             }
             this.difficultyLevel = getTeamColorId();
             AiDefinition selectedAi = AiRegistry.find(this.difficultyLevel);
+            if (Boolean.getBoolean("rwx.ai.debug")) {
+                System.out.println("RWX_AI_UPDATE tick=" + gameEngine.currentTick
+                        + " team=" + this.teamId
+                        + " replay=" + gameEngine.replayEngine.j()
+                        + " code=" + this.difficultyLevel
+                        + " custom=" + (selectedAi != null && selectedAi.isCustom()));
+            }
             if (selectedAi != null && selectedAi.isCustom()) {
-                if (gameEngine.replayEngine.j()) return;
+                // RWX：回放里不能重建自定义运行时，但**原版四个阶段必须照录制时继续跑**。
+                // 早期实现是 `if (replayEngine.j()) return;`，等于回放时把这一队整个冻结，
+                // 于是逐帧校验和从第一次 AI 决策起就漂移；内置 AI 不受影响（isCustom()==false）。
+                this.difficultyLevel = selectedAi.originalDifficulty();
+                if (gameEngine.replayEngine.j()) {
+                    // 跳过自定义运行时，继续走下面的原版流程。
+                } else {
                 if (this.customAiRuntime != null && !this.customAiRuntime.matches(selectedAi)) {
                     if (!this.customAiRuntime.isStarted()) {
                         throw new IllegalStateException("Saved AI definition does not match difficulty " + getTeamColorId());
@@ -1398,6 +1512,7 @@ public final class AIController extends PlayerTeam {
                 this.difficultyLevel = selectedAi.originalDifficulty();
                 this.customAiRuntime.update(customAiContext(), f, selectedAi);
                 if (!selectedAi.runsAnyOriginal()) return;
+                }
             } else if (this.customAiRuntime != null) {
                 if (!this.customAiRuntime.isStarted()) {
                     throw new IllegalStateException("Missing registered AI for saved difficulty " + getTeamColorId());
@@ -1462,10 +1577,13 @@ public final class AIController extends PlayerTeam {
             }
             this.resourceMultiplierEasy += f;
             this.resourceMultiplierNormal += f;
-            if ((selectedAi == null || selectedAi.runsOriginal(AiPhase.ECONOMY)) && this.resourceMultiplierEasy > 25.0f) {
-                this.resourceMultiplierEasy -= 25.0f;
-                if (this.resourceMultiplierEasy > 25.0f) {
-                    this.resourceMultiplierEasy = 25.0f;
+            // 原版的 25/80/250 现在是可配置值：内置 AI 的 definition 就是这三个数，
+            // 所以默认行为不变；自定义 AI 用它自己的 cadence。
+            float economyFrames = selectedAi == null ? 25.0f : selectedAi.cadence().economy();
+            if ((selectedAi == null || selectedAi.runsOriginal(AiPhase.ECONOMY)) && this.resourceMultiplierEasy > economyFrames) {
+                this.resourceMultiplierEasy -= economyFrames;
+                if (this.resourceMultiplierEasy > economyFrames) {
+                    this.resourceMultiplierEasy = economyFrames;
                 }
                 if (this.resourceMultiplierEasy < -1.0f) {
                     this.resourceMultiplierEasy = -1.0f;
@@ -1475,7 +1593,18 @@ public final class AIController extends PlayerTeam {
                         ((BaseZone) aIStrategyNode).resourceScore += this.resourceMultiplierNormal;
                     }
                 }
-                for (int i3 = 0; i3 < 2; i3++) {
+                // 自定义 AI 可以只调“多久跑一次原版建造”，选型/落点/建造者全部不变
+                float rwxInterval = rwxBuildingAttemptFrames();
+                boolean rwxSkipBuild = false;
+                if (rwxInterval > 0f) {
+                    this.rwxBuildingTimer += f;
+                    if (this.rwxBuildingTimer < rwxInterval) {
+                        rwxSkipBuild = true;
+                    } else {
+                        this.rwxBuildingTimer = 0f;
+                    }
+                }
+                for (int i3 = 0; i3 < 2 && !rwxSkipBuild; i3++) {
                     BaseZone baseZone = null;
                     for (AIStrategyNode aIStrategyNode2 : this.strategyNodes) {
                         if (aIStrategyNode2 instanceof BaseZone) {
@@ -1497,11 +1626,12 @@ public final class AIController extends PlayerTeam {
             }
             this.attackTimerEasy += f;
             this.attackTimerNormal += f;
-            if ((selectedAi == null || selectedAi.runsOriginal(AiPhase.TACTICS)) && this.attackTimerEasy > 80.0f) {
+            float tacticsFrames = selectedAi == null ? 80.0f : selectedAi.cadence().tactics();
+            if ((selectedAi == null || selectedAi.runsOriginal(AiPhase.TACTICS)) && this.attackTimerEasy > tacticsFrames) {
                 updateAILogic(this.attackTimerNormal);
-                this.attackTimerEasy -= 80.0f;
-                if (this.attackTimerEasy > 80.0f) {
-                    this.attackTimerEasy = 80.0f;
+                this.attackTimerEasy -= tacticsFrames;
+                if (this.attackTimerEasy > tacticsFrames) {
+                    this.attackTimerEasy = tacticsFrames;
                 }
                 if (this.attackTimerEasy < -1.0f) {
                     this.attackTimerEasy = -1.0f;
@@ -1510,16 +1640,27 @@ public final class AIController extends PlayerTeam {
             }
             this.attackTimerHard += f;
             this.attackTimerInsane += f;
-            if ((selectedAi == null || selectedAi.runsOriginal(AiPhase.STRATEGY)) && this.attackTimerHard > 250.0f) {
-                updateCoreLogic(this.attackTimerInsane);
-                this.attackTimerHard -= 250.0f;
-                if (this.attackTimerHard > 250.0f) {
-                    this.attackTimerHard = 250.0f;
+            float strategyFrames = selectedAi == null ? 250.0f : selectedAi.cadence().strategy();
+            boolean originalStrategy = selectedAi == null || selectedAi.runsOriginal(AiPhase.STRATEGY);
+            float rwxUpgradePeriod = rwxOriginalTuning().upgradeInterval();
+            boolean rwxSeparateUpgrades = rwxUpgradePeriod > 0f && rwxUpgradePeriod != strategyFrames;
+            if (originalStrategy && this.attackTimerHard > strategyFrames) {
+                updateCoreLogic(this.attackTimerInsane, !rwxSeparateUpgrades);
+                this.attackTimerHard -= strategyFrames;
+                if (this.attackTimerHard > strategyFrames) {
+                    this.attackTimerHard = strategyFrames;
                 }
                 if (this.attackTimerHard < -1.0f) {
                     this.attackTimerHard = -1.0f;
                 }
                 this.attackTimerInsane = 0.0f;
+            }
+            if (originalStrategy && rwxSeparateUpgrades) {
+                this.rwxUpgradePassElapsed += f;
+                if (this.rwxUpgradePassElapsed >= rwxUpgradePeriod) {
+                    rwxRunUpgradePass(this.rwxUpgradePassElapsed);
+                    this.rwxUpgradePassElapsed = 0f;
+                }
             }
         }
     }
@@ -1627,7 +1768,10 @@ public final class AIController extends PlayerTeam {
 
     /* JADX INFO: renamed from: m */
     public void updateCoreLogic(float f) {
-        boolean z;
+        updateCoreLogic(f, true);
+    }
+
+    private void updateCoreLogic(float f, boolean rwxUpgradeWithStrategy) {
         BaseUnit randomIdleUnit;
         GameEngine gameEngine = GameEngine.getInstance();
         this.buildPreferenceCache.clearBuildingCaches();
@@ -1685,8 +1829,15 @@ public final class AIController extends PlayerTeam {
         }
         this.attackTimersUpdateCounter = Utility.moveTowardsZero(this.attackTimersUpdateCounter, f);
         this.globalTimer = Utility.moveTowardsZero(this.globalTimer, f);
-        if (isInsaneDifficulty()) {
-            this.globalTimer = Utility.moveTowardsZero(this.globalTimer, 4.0f * f);
+        RwxAiV4Tuning rwxV4 = rwxV4Tuning();
+        float rwxExtraDecay = 0f;
+        // RWX 钩子（第 1 条）：自定义表优先，否则原版 Impossible 分支
+        if (rwxImpossibleBranches().isEnabled()) {
+            rwxExtraDecay = rwxImpossibleBranches().globalTimerExtraDecay();
+            this.globalTimer = Utility.moveTowardsZero(this.globalTimer, rwxExtraDecay * f);
+        } else if (isInsaneDifficulty()) {
+            rwxExtraDecay = 4.0f;
+            this.globalTimer = Utility.moveTowardsZero(this.globalTimer, rwxExtraDecay * f);
         }
         if (this.globalTimer == 0.0f) {
             int i3 = 0;
@@ -1696,7 +1847,7 @@ public final class AIController extends PlayerTeam {
                 }
             }
             boolean z2 = false;
-            if (i3 > 2) {
+            if (i3 > rwxV4.maxResourceOutposts()) {
                 z2 = true;
             }
             if (z2) {
@@ -1706,9 +1857,9 @@ public final class AIController extends PlayerTeam {
                 if (randomUnitTilePosition != null) {
                     randomUnitTilePosition.y += gameEngine.tileMap.tileWorldSizeY;
                     if (findZoneContainingPoint(randomUnitTilePosition.x, randomUnitTilePosition.y) == null && isSafePointForOutpost(randomUnitTilePosition)) {
-                        this.globalTimer = 2000.0f;
+                        this.globalTimer = rwxV4.resourceScanTimer(rwxExtraDecay);
                         BaseZone baseZone2 = new BaseZone(this, randomUnitTilePosition.x, randomUnitTilePosition.y);
-                        baseZone2.radius = 360.0f;
+                        baseZone2.radius = rwxV4.resourceOutpostRadius();
                         baseZone2.stage = BaseZoneStage.Pre;
                         baseZone2.zoneType = BaseZoneType.ResourceOutpost;
                         this.mapSeed++;
@@ -1724,14 +1875,14 @@ public final class AIController extends PlayerTeam {
                     i4++;
                 }
             }
-            if (i4 < 3 && (randomIdleUnit = getRandomIdleUnit()) != null) {
+            if (i4 < rwxV4.maxFrontOutposts() && (randomIdleUnit = getRandomIdleUnit()) != null) {
                 PointF pointF = new PointF();
                 pointF.x = randomIdleUnit.posX;
                 pointF.y = randomIdleUnit.posY;
                 if (pointF != null && findZoneContainingPoint(pointF.x, pointF.y) == null && assignTaskToUnitType(pointF)) {
-                    this.attackTimersUpdateCounter = 5000.0f;
+                    this.attackTimersUpdateCounter = rwxV4.frontScanCooldownFrames();
                     BaseZone baseZone3 = new BaseZone(this, pointF.x, pointF.y);
-                    baseZone3.radius = 310.0f;
+                    baseZone3.radius = rwxV4.frontOutpostRadius();
                     baseZone3.stage = BaseZoneStage.Pre;
                     baseZone3.zoneType = BaseZoneType.ForwardOutpost;
                     this.mapSeed++;
@@ -1760,6 +1911,16 @@ public final class AIController extends PlayerTeam {
                 }
             }
         }
+        if (rwxUpgradeWithStrategy) rwxRunUpgradePass(f);
+        for (AIStrategyNode aIStrategyNode3 : this.strategyNodes) {
+            if (aIStrategyNode3 instanceof AIUnitGroupBase) {
+                ((AIUnitGroupBase) aIStrategyNode3).updateCore(f);
+            }
+        }
+    }
+
+    private void rwxRunUpgradePass(float f) {
+        boolean z;
         this.resourceMultiplierHard = Utility.moveTowardsZero(this.resourceMultiplierHard, f);
         this.resourceMultiplierInsane += f;
         if (this.resourceMultiplierHard == 0.0f) {
@@ -1783,8 +1944,18 @@ public final class AIController extends PlayerTeam {
                     }
                 }
             }
-            if (!overridesUpgrades()
-                    && (hasCredits(4100.0d) || this.resourceMultiplierInsane > 2400.0f || this.constructingBaseCount == 0)) {
+            // 升级：门槛/冷却/每次处理数都是可配置数值，升级流程本身仍是原版那两段。
+            double upgradeCredits = rwxUpgradeBankCredits();
+            float upgradeInterval = rwxUpgradeIntervalFrames();
+            int upgradeTick = GameEngine.getInstance().currentTick;
+            boolean upgradeDue = upgradeInterval <= 0f
+                    || upgradeTick - this.rwxUpgradeLastTick >= upgradeInterval;
+            if (!overridesUpgrades() && upgradeDue
+                    && (hasCredits(upgradeCredits) || this.resourceMultiplierInsane > 2400.0f || this.constructingBaseCount == 0)) {
+                this.rwxUpgradeLastTick = upgradeTick;
+                int upgradeCap = rwxUpgradeMaxPerCycle();
+                int upgradeIssued = 0;
+                RwxAiV4Tuning rwxV4 = rwxV4Tuning();
                 for (BaseUnit baseUnit5 : BaseUnit.bE) {
                     if (baseUnit5.team == this && (baseUnit5 instanceof OrderableUnit)) {
                         OrderableUnit orderableUnit4 = (OrderableUnit) baseUnit5;
@@ -1796,8 +1967,11 @@ public final class AIController extends PlayerTeam {
                                     reusableList.add(abstractUnitAction);
                                 }
                             }
-                            if (reusableList.size() > 0) {
-                                issueUnitAction(orderableUnit4, (AbstractUnitAction) AIUnitActionUtils.getRandomElement(reusableList));
+                            if (reusableList.size() > 0 && (upgradeCap <= 0 || upgradeIssued < upgradeCap)) {
+                                if (issueUnitAction(orderableUnit4, (AbstractUnitAction) AIUnitActionUtils.getRandomElement(reusableList))
+                                        || rwxOriginalTuning() == RwxOriginalAiTuning.ORIGINAL) {
+                                    upgradeIssued++;
+                                }
                             }
                         }
                     }
@@ -1840,7 +2014,7 @@ public final class AIController extends PlayerTeam {
                                 if (f2 < 10.0f) {
                                     f2 = 10.0f;
                                 }
-                                if (((float) randomInt) > f2) {
+                                if (((float) randomInt) > rwxV4.scaleUpgradeThreshold(f2)) {
                                     if (orderableUnit5.getUnitAIPathfindTarget()) {
                                     }
                                     if (Utility.getRandomInt(100) > 50) {
@@ -1878,7 +2052,11 @@ public final class AIController extends PlayerTeam {
                                         z4 = true;
                                     }
                                     if (!z4) {
+                                        if (upgradeCap > 0 && upgradeIssued >= upgradeCap) {
+                                            break;
+                                        }
                                         issueCommand(orderableUnit5, actionIdCm);
+                                        upgradeIssued++;
                                         processAIVariable(orderableUnit5, abstractUnitActionA.getPrice(), true);
                                         this.resourceMultiplierHard = 900.0f;
                                         this.resourceMultiplierInsane = 0.0f;
@@ -1906,11 +2084,6 @@ public final class AIController extends PlayerTeam {
                 }
             }
         }
-        for (AIStrategyNode aIStrategyNode3 : this.strategyNodes) {
-            if (aIStrategyNode3 instanceof AIUnitGroupBase) {
-                ((AIUnitGroupBase) aIStrategyNode3).updateCore(f);
-            }
-        }
     }
 
     /* JADX INFO: renamed from: a */
@@ -1920,7 +2093,9 @@ public final class AIController extends PlayerTeam {
         if (overridesUnitProduction() && producedType != null && !producedType.isBuildingUnit()) {
             return false;
         }
-        if (overridesBuildingProduction() && producedType != null && producedType.isBuildingUnit()) {
+        // 自定义策略接管建造时，允许它自己触发的订单通过；原版的尝试仍然被拦掉
+        if (overridesBuildingProduction() && producedType != null && producedType.isBuildingUnit()
+                && !this.rwxCustomBuildingTick) {
             return false;
         }
         if (abstractUnitAction.b(orderableUnit) && abstractUnitAction.canAfford((BaseUnit) orderableUnit, false)) {
@@ -1994,6 +2169,7 @@ public final class AIController extends PlayerTeam {
 
     /* JADX INFO: renamed from: n */
     public void updateAILogic(float f) {
+        RwxAiV4Tuning rwxV4 = rwxV4Tuning();
         int i;
         UnitCommand currentWaypoint;
         BaseZone baseZoneFindNearestZoneForUnit;
@@ -2044,7 +2220,7 @@ public final class AIController extends PlayerTeam {
                 BaseUnit baseUnit = (BaseUnit) it4.next();
                 if (baseUnit.team == this && (baseUnit instanceof CommandCenter)) {
                     BaseZone baseZone = new BaseZone(this, baseUnit.posX, baseUnit.posY);
-                    baseZone.radius = 420.0f;
+                    baseZone.radius = rwxV4.baseRadius();
                     baseZone.stage = BaseZoneStage.Active;
                     baseZone.zoneType = BaseZoneType.Main;
                     i2++;
@@ -2060,7 +2236,7 @@ public final class AIController extends PlayerTeam {
                     BaseUnit baseUnit2 = (BaseUnit) it5.next();
                     if (baseUnit2.team == this && this.fabricatorUnitBuildStrategy.hasUnitPriority(baseUnit2.r())) {
                         BaseZone baseZone2 = new BaseZone(this, baseUnit2.posX, baseUnit2.posY);
-                        baseZone2.radius = 420.0f;
+                        baseZone2.radius = rwxV4.baseRadius();
                         baseZone2.stage = BaseZoneStage.Active;
                         baseZone2.zoneType = BaseZoneType.Main;
                         i2++;
@@ -2091,7 +2267,7 @@ public final class AIController extends PlayerTeam {
                         }
                         if (z) {
                             BaseZone baseZone3 = new BaseZone(this, baseUnit3.posX, baseUnit3.posY);
-                            baseZone3.radius = 420.0f;
+                            baseZone3.radius = rwxV4.baseRadius();
                             baseZone3.stage = BaseZoneStage.Active;
                             baseZone3.zoneType = BaseZoneType.Main;
                             i2++;
@@ -2109,7 +2285,7 @@ public final class AIController extends PlayerTeam {
                     BaseUnit baseUnit4 = (BaseUnit) it8.next();
                     if (baseUnit4.team == this && (baseUnit4 instanceof OrderableUnit) && ((OrderableUnit) baseUnit4).hasHighPriorityAction()) {
                         BaseZone baseZone4 = new BaseZone(this, baseUnit4.posX, baseUnit4.posY);
-                        baseZone4.radius = 420.0f;
+                        baseZone4.radius = rwxV4.baseRadius();
                         baseZone4.stage = BaseZoneStage.Active;
                         baseZone4.zoneType = BaseZoneType.Main;
                         int i3 = i2 + 1;
@@ -2128,7 +2304,7 @@ public final class AIController extends PlayerTeam {
                         pointF.y += gameEngine.tileMap.tileWorldSizeY;
                         if (findZoneContainingPoint(pointF.x, pointF.y) == null && addAITask(this.landFactoryUnitBuildStrategy, pointF.x, pointF.y, 200) >= 1 && isSafePointForOutpost(pointF)) {
                             BaseZone baseZone5 = new BaseZone(this, pointF.x, pointF.y);
-                            baseZone5.radius = 360.0f;
+                            baseZone5.radius = rwxV4.resourceOutpostRadius();
                             baseZone5.stage = BaseZoneStage.Pre;
                             baseZone5.zoneType = BaseZoneType.ResourceOutpost;
                         }
@@ -2175,22 +2351,26 @@ public final class AIController extends PlayerTeam {
         }
         if (!this.isTeamObserver) {
             updateUnitCounts();
-            int i7 = 1;
+            RwxOriginalAiTuning.Groups rwxGroups = rwxOriginalTuning().groups();
+            int i7 = rwxGroups.builderNormal();
             boolean z2 = true;
             if (isAggressiveMode()) {
-                i7 = 1 + 1;
+                i7 = rwxGroups.builderAggressive();
                 z2 = false;
             }
             if (this.advancedBaseCount > 6) {
-                i7 = 2;
+                i7 = rwxGroups.builderEstablished();
             }
             if (this.advancedBaseCount > 11) {
-                i7 = 3;
+                i7 = rwxGroups.builderLarge();
             }
             if (this.builderGroupCount < i7) {
                 UnitGroup unitGroup = new UnitGroup(this, false);
                 unitGroup.maxUnits = 8;
-                if (isInsaneDifficulty()) {
+                // RWX 钩子（第 3 条）：自定义表优先，否则原版 Impossible 分支
+                if (rwxImpossibleBranches().isEnabled()) {
+                    unitGroup.maxUnits = rwxImpossibleBranches().builderGroupMaxUnits();
+                } else if (isInsaneDifficulty()) {
                     unitGroup.maxUnits = 10;
                 }
                 unitGroup.selectNewPosition();
@@ -2199,12 +2379,15 @@ public final class AIController extends PlayerTeam {
             if ((this.waterBuilderGroupCount >= i7 || this.totalBuilderUnits > 6) && this.landAttackGroupCount < 1 && z2) {
                 UnitGroup unitGroup2 = new UnitGroup(this, true);
                 if (this.mapWidth < 2) {
-                    unitGroup2.maxUnits = 3;
+                    unitGroup2.maxUnits = rwxGroups.landFirst();
                 } else if (this.mapWidth < 5) {
-                    unitGroup2.maxUnits = 5;
+                    unitGroup2.maxUnits = rwxGroups.landSecond();
                 } else {
                     unitGroup2.maxUnits = 7;
-                    if (isInsaneDifficulty()) {
+                    // RWX 钩子（第 4 条）：自定义表优先，否则原版 Impossible 分支
+                    if (rwxImpossibleBranches().isEnabled()) {
+                        unitGroup2.maxUnits = rwxImpossibleBranches().attackGroupMaxUnits(this.mapWidth);
+                    } else if (isInsaneDifficulty()) {
                         if (this.mapWidth < 25) {
                             unitGroup2.maxUnits = 14;
                         } else {
@@ -2219,14 +2402,17 @@ public final class AIController extends PlayerTeam {
                 UnitGroup unitGroup3 = new UnitGroup(this, true);
                 unitGroup3.isSeaGroup = true;
                 unitGroup3.maxUnits = 5;
-                if (isInsaneDifficulty()) {
+                // RWX 钩子（第 5 条）：自定义表优先，否则原版 Impossible 分支
+                if (rwxImpossibleBranches().isEnabled()) {
+                    unitGroup3.maxUnits = rwxImpossibleBranches().seaGroupMaxUnits();
+                } else if (isInsaneDifficulty()) {
                     unitGroup3.maxUnits = 10;
                 }
                 unitGroup3.selectNewPosition();
             }
-            if (isAttackBlockedByConditions() && this.transporterGroupCount < 3) {
+            if (isAttackBlockedByConditions() && this.transporterGroupCount < rwxV4.transporterGroupLimit()) {
                 TransporterGroup transporterGroup = new TransporterGroup(this);
-                transporterGroup.capacity = 1;
+                transporterGroup.capacity = rwxV4.transporterGroupCapacity();
                 transporterGroup.selectNewPosition();
             }
         }

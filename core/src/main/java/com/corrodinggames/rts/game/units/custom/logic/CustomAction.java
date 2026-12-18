@@ -114,6 +114,10 @@ public class CustomAction extends PopupQueueAction {
     @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
     /* JADX INFO: renamed from: g */
     public boolean isNotAvailable(BaseUnit baseUnit) {
+        if (baseUnit instanceof CustomUnit customUnit && customUnit.unitConfig.isLockedIfGameModeNoNuke
+                && com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.blocksLauncherActions(GameEngine.getInstance())) {
+            return true;
+        }
         if (a(baseUnit, -1)) {
             return true;
         }

@@ -1359,6 +1359,8 @@ public class MissionEngine extends Serializable {
                     z = true;
                 }
             }
+            // 挂起的 --win-condition 覆盖在这里落地；敌方没有指挥中心时保留地图规则，避免开局即判胜。
+            RwxWinCondition.beforeVictoryCheck(gameEngine, this);
             if (this.linkedWorldState == null && !gameEngine.hasWonGame && !gameEngine.hasLostGame && !gameEngine.replayEngine.j() && !z && this.areaControlMode == null) {
                 boolean z2 = true;
                 boolean z3 = true;
@@ -1398,6 +1400,9 @@ public class MissionEngine extends Serializable {
                             break;
                         }
                     }
+                }
+                if (z2 && z3) {
+                    com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.mutualElimination();
                 }
                 if (z3 && !z2) {
                     gameEngine.gameUI.endGameSequence();

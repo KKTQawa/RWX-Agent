@@ -7,6 +7,7 @@ import io.github.rwx.ui.AppScreen
 import io.github.rwx.ui.model.Dialog
 import io.github.rwx.ui.model.DialogButton
 import io.github.rwx.ui.host.DialogSceneHost
+import java.util.concurrent.CompletableFuture
 
 internal class PendingStartController(
     private val gameSession: GameSession,
@@ -16,6 +17,7 @@ internal class PendingStartController(
 ) {
     private var mapPath: String? = null
     private var failureReturnScreen: AppScreen? = null
+    private var completion: CompletableFuture<Unit>? = null
 
     val isPending: Boolean
         get() = mapPath != null
@@ -23,13 +25,22 @@ internal class PendingStartController(
     fun currentMapPath(): String? = mapPath
 
     fun set(mapPath: String, failureReturnScreen: AppScreen) {
+        clear()
         this.mapPath = mapPath
         this.failureReturnScreen = failureReturnScreen
     }
 
+    fun awaitLoad(): CompletableFuture<Unit> {
+        check(isPending) { "No map launch is pending" }
+        return CompletableFuture<Unit>().also { completion = it }
+    }
+
     fun clear() {
+        val pending = completion
+        completion = null
         mapPath = null
         failureReturnScreen = null
+        pending?.completeExceptionally(IllegalStateException("Map launch was cancelled"))
     }
 
     fun drive(onLoaded: () -> Unit) {
@@ -37,6 +48,7 @@ internal class PendingStartController(
         val loadError = gameSession.mapLoadError(pendingMapPath)
         if (loadError != null) {
             val returnScreen = failureReturnScreen ?: AppScreen.MainMenu
+            completion?.completeExceptionally(loadError)
             clear()
             logger.error(loadError) { "Unable to enter RW game for map: $pendingMapPath" }
             dialogSceneHost.show(
@@ -53,8 +65,11 @@ internal class PendingStartController(
             return
         }
         if (gameSession.isMapLoaded(pendingMapPath)) {
+            val loaded = completion
+            completion = null
             clear()
             onLoaded()
+            loaded?.complete(Unit)
         }
     }
 }

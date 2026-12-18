@@ -1,0 +1,193 @@
+{
+ "comment": "所有 2p 图（16 张；1v1 席位逐局轮换）+ 2 张强制单挑的大图（火山(去岛)(8p) 7v8、10p环湖绝对平衡 3v4）",
+ "maps": [
+  {
+   "name": "Hills (2p) [By Tstis & KPSS]",
+   "map": "assets/maps/skirmish/[p2]Hills_(2p)_[By Tstis & KPSS].tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Ice Island (2p)",
+   "map": "assets/maps/skirmish/[p2]Ice Island (2p).tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Lake (2p)",
+   "map": "assets/maps/skirmish/[p2]Lake (2p).tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Two cold sides (2p)",
+   "map": "assets/maps/skirmish/[p2]Two_cold_sides (2p).tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "2p防守练习",
+   "map": "mods/maps/2p防守练习.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "2p三岔路口",
+   "map": "mods/maps/2p三岔路口.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "2p_Mainkheim_byTeoshebo",
+   "map": "mods/maps/2p_Mainkheim_byTeoshebo.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "2p_Odas_byTeoshebo",
+   "map": "mods/maps/2p_Odas_byTeoshebo.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "[p2](2p)荆棘玫瑰-闪亮飞镖岛",
+   "map": "mods/maps/[p2](2p)荆棘玫瑰-闪亮飞镖岛.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "争霸[2p]_[By Tstis]",
+   "map": "mods/maps/争霸[2p]_[By Tstis].tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Remmy_world_[2p]_[By Tstis]",
+   "map": "mods/maps/Remmy_world_[2p]_[By Tstis].tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "Whale_[2p]_[By Tstis]",
+   "map": "mods/maps/Whale_[2p]_[By Tstis].tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "岩浆对峙2p",
+   "map": "mods/maps/岩浆对峙2p.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "水田2P",
+   "map": "mods/maps/水田2P.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "[2]方岛战争",
+   "map": "mods/maps/[2]方岛战争.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "火桥F",
+   "map": "mods/maps/火桥F.tmx",
+   "pairs": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "name": "火山(去岛)(8p)",
+   "map": "mods/maps/火山(去岛)(8p).tmx",
+   "teams": [
+    {
+     "spawn": 7,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 8,
+     "ai": "opponent"
+    }
+   ]
+  },
+  {
+   "name": "10p环湖绝对平衡",
+   "map": "mods/maps/10p环湖绝对平衡.tmx",
+   "teams": [
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    }
+   ]
+  }
+ ]
+}

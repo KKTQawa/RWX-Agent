@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141614">
+  <meta name="description" content="了解 RWX Hard-up 如何用 CMA-ES 和真实对局优化内置 AI 参数，观看铁桶 2.5 实机反击录像。">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=bench">
+  <script src="./theme.js?v=bench"></script>
+  <title>黑盒优化 · RWX-Bench</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./index.html"><img src="./favicon.svg" alt="" width="35" height="35">RWX<span>‑Bench</span></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="./index.html">基准概览</a>
+        <a href="./results.html">实机录像</a>
+        <a href="./optimization.html" aria-current="page">黑盒优化</a>
+      </nav>
+      <div class="header-actions">
+        <button class="theme-toggle" type="button" aria-label="切换主题" hidden><span aria-hidden="true"></span></button>
+        <a class="source-link" href="https://github.com/KKTQawa/RWX-Agent">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero shell optimization-hero" aria-labelledby="optimization-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span> HARD-UP / CMA-ES</p>
+        <h1 id="optimization-title">黑盒优化</h1>
+        <p class="hero-subtitle">让对局反馈迭代内置 AI</p>
+        <p class="lede">Hard-up 以游戏内置 AI 的决策逻辑为基础，搜索引擎已经开放的参数。每套候选配置直接参赛，对局反馈决定 CMA-ES 下一代向哪里搜索。</p>
+        <div class="actions">
+          <a class="button primary" href="#optimization-loop">查看优化流程 <span aria-hidden="true">↓</span></a>
+          <a class="button secondary" href="./resource/matches/iron-bucket-counterattack.mp4">打开录像 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <figure class="hero-figure" id="iron-bucket-video">
+        <video controls playsinline preload="none" poster="./resource/posters/iron-bucket-counterattack.webp" src="./resource/matches/iron-bucket-counterattack.mp4" aria-labelledby="iron-bucket-caption"></video>
+        <figcaption><span id="iron-bucket-caption">铁桶 2.5 · 反击实录</span><span>对阵 4 Very Hard + 1 Impossible</span></figcaption>
+      </figure>
+    </section>
+
+    <div class="section-tint">
+      <section class="section shell" id="optimization-loop" aria-labelledby="loop-title">
+        <div class="section-head">
+          <div><p class="eyebrow">OPTIMIZATION LOOP</p><h2 id="loop-title">从候选配置到下一代搜索</h2></div>
+          <p>优化器根据比赛反馈更新参数分布。引擎沿用原有决策流程执行兵种生产、建造与战术选择。</p>
+        </div>
+        <ol class="loop">
+          <li><h3>采样候选</h3><p>CMA-ES 采样参数向量，数值按各自的搜索范围和步长解码，兵种权重转成配置。</p></li>
+          <li><h3>运行完整对局</h3><p>同批候选使用共同的地图、出生位与对手设置，在游戏引擎里打完对局。</p></li>
+          <li><h3>汇总奖励</h3><p>按配置的奖励函数处理每局反馈，用有效对局的平均奖励排序候选。</p></li>
+          <li><h3>更新并复测</h3><p>根据候选表现更新搜索分布，保存参数快照，再用独立批次复测候选配置。</p></li>
+        </ol>
+      </section>
+    </div>
+
+    <section class="section shell" id="parameters" aria-labelledby="parameters-title">
+      <div class="section-head">
+        <div><p class="eyebrow">SEARCH SPACE</p><h2 id="parameters-title">优化器能调整什么</h2></div>
+        <p>搜索空间把内置 AI 做决策时用到的阈值、评分和权重放进一套可重复测试的配置。</p>
+      </div>
+      <dl class="scenario-list parameters">
+        <div><dt>经济与建造</dt><dd>资源前哨的尝试间隔、建造评分、升级门槛与建筑配额。</dd></div>
+        <div><dt>生产与战术</dt><dd>出兵节拍、开战条件、远程攻击移动和运输相关参数。</dd></div>
+        <div><dt>兵种权重</dt><dd>各兵种在可用生产池中的相对选择权重，覆盖陆、海、空与实验单位。</dd></div>
+      </dl>
+      <div class="actions resources">
+        <a class="button secondary" href="https://github.com/KKTQawa/RWX-Agent/tree/main/evaluate/RL/AI%20Hard-up">查看优化实现 <span aria-hidden="true">↗</span></a>
+        <a class="text-link" href="https://github.com/KKTQawa/RWX-Agent/blob/main/evaluate/report.md">查看评测报告 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div><a class="brand" href="./index.html"><img src="./favicon.svg" alt="" width="35" height="35">RWX<span>‑Bench</span></a><p lang="en">Engaging Agents in Real-Time Mode for RTS Games</p></div>
+      <nav aria-label="项目资源">
+        <a href="./results.html">智能体与微操录像 <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/KKTQawa/RWX-Agent">项目源码 <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/yomi2539/RWX">RWX 上游 <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

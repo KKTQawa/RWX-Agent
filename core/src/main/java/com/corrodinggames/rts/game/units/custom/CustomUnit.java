@@ -870,7 +870,7 @@ public class CustomUnit extends MovableUnit implements TransportUnitInterface, U
         }
         if (this.unitConfig.nukeOnDeath) {
             boolean z = false;
-            if (this.unitConfig.nukeOnDeathDisableWhenNoNuke && gameEngine.isInGameOrLobby() && gameEngine.networkEngine.roomSettings.noNukes) {
+            if (this.unitConfig.nukeOnDeathDisableWhenNoNuke && gameEngine.areNukesDisabled()) {
                 z = true;
             }
             if (!z) {

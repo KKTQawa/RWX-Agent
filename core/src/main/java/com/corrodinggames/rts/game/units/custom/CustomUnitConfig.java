@@ -1451,7 +1451,7 @@ public final class CustomUnitConfig implements UnitType {
     public boolean w() {
         if (this.isLockedIfGameModeNoNuke) {
             GameEngine gameEngine = GameEngine.getInstance();
-            if (gameEngine.isInGameOrLobby() && gameEngine.networkEngine.roomSettings.noNukes) {
+            if (gameEngine.areNukesDisabled()) {
                 return true;
             }
         }

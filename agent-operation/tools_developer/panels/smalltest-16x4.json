@@ -1,0 +1,477 @@
+{
+ "comment": "16 图 × 4 局小规模对照面板（gen200 vs 经济/实验微调版），席位与 selected_maps2 相同",
+ "maps": [
+  {
+   "name": "Hills (2p) [By Tstis & KPSS]",
+   "map": "assets/maps/skirmish/[p2]Hills_(2p)_[By Tstis & KPSS].tmx",
+   "size": 2,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "Ice Island (2p)",
+   "map": "assets/maps/skirmish/[p2]Ice Island (2p).tmx",
+   "size": 2,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "水田2P",
+   "map": "mods/maps/水田2P.tmx",
+   "size": 2,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "2p三岔路口",
+   "map": "mods/maps/2p三岔路口.tmx",
+   "size": 2,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "看门狗两岸4p",
+   "map": "mods/maps/看门狗两岸4p.tmx",
+   "size": 4,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "[p4]Tropical Clash (4p)",
+   "map": "mods/maps/[p4]Tropical Clash (4p).tmx",
+   "size": 4,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "Island freeze (4p) [by hxyy]",
+   "map": "assets/maps/skirmish/[p4]Island freeze (4p) [by hxyy].tmx",
+   "size": 4,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "Valley Pass (6p)",
+   "map": "assets/maps/skirmish/[p6]Valley Pass (6p).tmx",
+   "size": 6,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "十字路口6p",
+   "map": "mods/maps/十字路口6p.tmx",
+   "size": 6,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "6p_Grass Land_byFurkan",
+   "map": "mods/maps/6p_Grass Land_byFurkan.tmx",
+   "size": 6,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "水洋两极 6p(3v3)",
+   "map": "mods/maps/水洋两极 6p(3v3).tmx",
+   "size": 6,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "环宇8P",
+   "map": "mods/maps/环宇8P.tmx",
+   "size": 8,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 7,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 8,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "Lava Divide(8p)",
+   "map": "assets/maps/skirmish/[p8]Lava Divide(8p).tmx",
+   "size": 8,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 7,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 8,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "Crossing Large (10p)",
+   "map": "assets/maps/skirmish/[z;p10]Crossing Large (10p).tmx",
+   "size": 10,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 7,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 8,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 9,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 10,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "Kingdoms (10p) [by Vulkan]",
+   "map": "assets/maps/skirmish/[z;p10]Kingdoms (10p) [by Vulkan].tmx",
+   "size": 10,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 1,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 2,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 5,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 6,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 7,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 8,
+     "ai": "opponent"
+    },
+    {
+     "spawn": 9,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 10,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": false
+  },
+  {
+   "name": "10p环湖绝对平衡",
+   "map": "mods/maps/10p环湖绝对平衡.tmx",
+   "size": 10,
+   "games": 4,
+   "teams": [
+    {
+     "spawn": 3,
+     "ai": "candidate"
+    },
+    {
+     "spawn": 4,
+     "ai": "opponent"
+    }
+   ],
+   "single_duel": true
+  }
+ ]
+}

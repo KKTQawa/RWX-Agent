@@ -2382,6 +2382,8 @@ public class GameInterfaceRenderer extends Serializable {
 
     /* JADX INFO: renamed from: a */
     void drawPauseOverlay(final float float1, final boolean boolean2) {
+        // CUA 键鼠评测：左上角的齿轮（设置入口）整个拿掉，Agent 只能对着战场下手。
+        final boolean cuaHidden = com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaMode.active();
         float float2 = this.gameEngine.screenScale * 0.7f;
         if (GameEngine.isNonPCPlatform() && float2 < 0.7) {
             float2 = 0.7f;
@@ -2411,13 +2413,13 @@ public class GameInterfaceRenderer extends Serializable {
         }
         this.unitRect2.a(n3, n4, n3 + n2, n4 + n2);
         this.unitRect2.a(-(n2 / 2), -(n2 / 2));
-        if (boolean2) {
+        if (boolean2 && !cuaHidden) {
             this.gameEngine.renderGraphicsEngine.a(this.pauseTexture, (float) this.unitRect2.a, (float) this.unitRect2.b, this.paintHealthBar, 0.0f, float2);
         }
         if (GameEngine.isNonPCPlatform()) {
             Utility.grow(this.unitRect2, 4.0f);
         }
-        if (this.gameUI.isSelectionBoxActive && !this.gameUI.isInputDisabled && this.unitRect2.b((int) this.gameUI.selectionBoxStartX, (int) this.gameUI.selectionBoxStartY)) {
+        if (!cuaHidden && this.gameUI.isSelectionBoxActive && !this.gameUI.isInputDisabled && this.unitRect2.b((int) this.gameUI.selectionBoxStartX, (int) this.gameUI.selectionBoxStartY)) {
             this.gameUI.isSelectionBoxActive = false;
             this.gameUI.isDraggingSelection = !this.gameUI.isDraggingSelection;
         }

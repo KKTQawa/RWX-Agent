@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141614">
+  <meta name="description" content="RWX-Bench 的实机录像，涵盖整场对局、智能体协作与四项微操任务。">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=bench">
+  <script src="./theme.js?v=bench"></script>
+  <script src="./app.js?v=bench" defer></script>
+  <title>实机录像 · RWX-Bench</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./index.html"><img src="./favicon.svg" alt="" width="35" height="35">RWX<span>‑Bench</span></a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="./index.html">基准概览</a>
+        <a href="./results.html" aria-current="page">实机录像</a>
+        <a href="./optimization.html">黑盒优化</a>
+      </nav>
+      <div class="header-actions">
+        <button class="theme-toggle" type="button" aria-label="切换主题" hidden><span aria-hidden="true"></span></button>
+        <a class="source-link" href="https://github.com/KKTQawa/RWX-Agent">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="shell page-intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span> GAMEPLAY LIBRARY</p>
+        <h1 id="page-title">实机录像</h1>
+      </div>
+      <div>
+        <p class="lede">在完整对局里观察智能体的决策与协作，再从固定场景中看一项具体操作如何完成。</p>
+        <nav class="actions" aria-label="录像分类">
+          <a class="button primary" href="#match-ledger">完整对局 <span aria-hidden="true">↓</span></a>
+          <a class="button secondary" href="#micro-cases">微操演示 <span aria-hidden="true">↓</span></a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="section shell archive-section" id="match-ledger" aria-labelledby="matches-title">
+      <div class="section-head">
+        <div><p class="eyebrow">FULL MATCHES</p><h2 id="matches-title">完整对局</h2></div>
+      </div>
+      <div class="video-grid">
+        <article class="video-card" id="very-hard">
+          <video controls playsinline preload="none" poster="./resource/posters/very-hard.webp" src="./resource/matches/very-hard.mp4" aria-labelledby="very-hard-title"></video>
+          <div class="video-caption">
+            <p class="eyebrow">智能体 vs. 内置 AI</p>
+            <h3 id="very-hard-title">与 Very Hard AI 正面交锋</h3>
+            <p>从基地经营到部队推进，观察智能体如何分配资源、组织生产和执行指令。</p>
+            <a class="text-link" href="./resource/matches/very-hard.mp4" aria-label="打开与 Very Hard AI 正面交锋的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="video-card" id="agent-vs-agent">
+          <video controls playsinline preload="none" poster="./resource/posters/agent-vs-agent.webp" src="./resource/matches/agent-vs-agent.mp4" aria-labelledby="agent-vs-agent-title"></video>
+          <div class="video-caption">
+            <p class="eyebrow">智能体 vs. 智能体</p>
+            <h3 id="agent-vs-agent-title">两位智能体，一张水田地图</h3>
+            <p>GPT-6.1 Sol 与 Claude Opus 5.5 在水田地图交手。</p>
+            <a class="text-link" href="./resource/matches/agent-vs-agent.mp4" aria-label="打开两位智能体在水田对局的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="video-card" id="claude-pause">
+          <video controls playsinline preload="none" poster="./resource/posters/claude-pause.webp" src="./resource/matches/claude-pause.mp4" aria-labelledby="claude-pause-title"></video>
+          <div class="video-caption">
+            <p class="eyebrow">暂停玩法演示</p>
+            <h3 id="claude-pause-title">Claude 利用暂停对战 Very Hard AI</h3>
+            <p>Claude 在暂停时观察局面，安排下一步行动。</p>
+            <a class="text-link" href="./resource/matches/claude-pause.mp4" aria-label="打开 Claude 利用暂停对战 Very Hard AI 的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="video-card" id="two-agents-one-team">
+          <video controls playsinline preload="none" poster="./resource/posters/two-agents-one-team.webp" src="./resource/matches/two-agents-one-team.mp4" aria-labelledby="two-agents-title"></video>
+          <div class="video-caption">
+            <p class="eyebrow">智能体协作</p>
+            <h3 id="two-agents-title">两个智能体，同一个阵营</h3>
+            <p>Pi 与 Claude Opus 5.5 同阵营协作，对抗 Hard AI。</p>
+            <a class="text-link" href="./resource/matches/two-agents-one-team.mp4" aria-label="打开两个智能体同阵营对局的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <div class="section-tint">
+      <section class="section shell" id="micro-cases" aria-labelledby="cases-title">
+        <div class="section-head">
+          <div><p class="eyebrow">MICRO SCENARIOS</p><h2 id="cases-title">微操演示</h2></div>
+          <p>四项固定任务的示例操作，包含人类与脚本基线录像。</p>
+        </div>
+        <div class="video-grid">
+          <article class="video-card" id="case1">
+            <video controls playsinline preload="none" poster="./resource/cases/case1.webp" src="./resource/CASE1-human.mp4" aria-labelledby="case1-title"></video>
+            <div class="video-caption">
+              <p class="eyebrow">CASE 01 · 人类演示</p>
+              <h3 id="case1-title">遭遇战与撤离</h3>
+              <a class="text-link" href="./resource/CASE1-human.mp4" aria-label="打开遭遇战与撤离的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+          <article class="video-card" id="case2">
+            <video controls playsinline preload="none" poster="./resource/cases/case2.webp" src="./resource/CASE2-脚本基线.mp4" aria-labelledby="case2-title"></video>
+            <div class="video-caption">
+              <p class="eyebrow">CASE 02 · 脚本基线</p>
+              <h3 id="case2-title">持续生产与增援</h3>
+              <a class="text-link" href="./resource/CASE2-脚本基线.mp4" aria-label="打开持续生产与增援的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+          <article class="video-card" id="case3">
+            <video controls playsinline preload="none" poster="./resource/cases/case3.webp" src="./resource/CASE3-脚本基线.mp4" aria-labelledby="case3-title"></video>
+            <div class="video-caption">
+              <p class="eyebrow">CASE 03 · 脚本基线</p>
+              <h3 id="case3-title">运输与登陆</h3>
+              <a class="text-link" href="./resource/CASE3-脚本基线.mp4" aria-label="打开运输与登陆的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+          <article class="video-card" id="case4">
+            <video controls playsinline preload="none" poster="./resource/cases/case4.webp" src="./resource/CASE4-human.mp4" aria-labelledby="case4-title"></video>
+            <div class="video-caption">
+              <p class="eyebrow">CASE 04 · 人类演示</p>
+              <h3 id="case4-title">受压防守与维修</h3>
+              <a class="text-link" href="./resource/CASE4-human.mp4" aria-label="打开受压防守与维修的视频文件">打开视频 <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <div><a class="brand" href="./index.html"><img src="./favicon.svg" alt="" width="35" height="35">RWX<span>‑Bench</span></a><p lang="en">Engaging Agents in Real-Time Mode for RTS Games</p></div>
+      <nav aria-label="项目资源">
+        <a href="./optimization.html">黑盒优化录像 <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/KKTQawa/RWX-Agent">项目源码 <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/yomi2539/RWX">RWX 上游 <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

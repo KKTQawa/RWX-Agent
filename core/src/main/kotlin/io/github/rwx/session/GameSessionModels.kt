@@ -51,6 +51,21 @@ data class BattleRoomLaunchConfig(
     val aiPlayerCount: Int = 0,
     val teamLayout: BattleRoomTeamLayout? = null,
     val room: BattleRoomCoreConfig,
+    /**
+     * Optional AI takeover for a local room keyed by team slot: `{0: hard_1income.code, 1: hard.code}`.
+     * Slot 0 is the local player, so a code for it turns the whole room into an AI-vs-AI match: the
+     * runner drives neither side and both play through the registered AI definitions. Absent or empty
+     * keeps the normal human-plus-AI room.
+     */
+    val aiCodesBySlot: Map<Int, Int> = emptyMap(),
+    /** Logical side -> physical team slot (0-based): `{0: 6, 1: 7}` plays spawn 7 against spawn 8. */
+    val spawnBySlot: Map<Int, Int> = emptyMap(),
+    /**
+     * Team slot -> side colour: slots sharing a value are allies (`PlayerTeam.c` compares
+     * `teamColorId`). `{0: 0, 1: 1, 2: 0, 3: 1}` makes slots 0+2 fight slots 1+3, i.e. a 2v2.
+     * Applied after [spawnBySlot], because moving a team rewrites its colour.
+     */
+    val sideBySlot: Map<Int, Int> = emptyMap(),
 )
 
 

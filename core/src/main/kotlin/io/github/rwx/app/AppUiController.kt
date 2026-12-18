@@ -213,8 +213,8 @@ internal class AppUiController(
     }
 
     /** Runs a privileged local-control operation on the same UI owner as normal UI actions. */
-    fun runAtomic(action: () -> String): CompletableFuture<String> {
-        val result = CompletableFuture<String>()
+    fun <T> runAtomic(action: () -> T): CompletableFuture<T> {
+        val result = CompletableFuture<T>()
         scope.launch {
             try {
                 result.complete(action())

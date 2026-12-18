@@ -66,7 +66,7 @@ BaseZone 更新
 
 - 资源提取器：`findClosestResource()`，直接寻找资源点；
 - 其他建筑：`AIStrategyNode.findBuildLocation(type)`，基地半径内随机尝试 15 次；
-- 制造仪：前 6 次尝试会优先贴着已有制造仪放，而不是纯随机；
+- 原版 `fabricator` 的前 6 次尝试优先贴着已有制造仪放。当前资源包的 `fabricatorT1` 默认走通用选址，含 `fabricator` 段的 Hard-up v4 可给它指定聚类尝试次数。
 - 海军工厂：从更大的水域半径开始，失败时继续扩张，并检查水域连通区域；
 - 最终必须通过地图边界、地形/水域连通与 `BaseBuilding.canBuildingBePlacedAt(...)` 校验。
 
@@ -421,6 +421,7 @@ GameLogic.java:1472-1491
 - `antiAirTurret`：`i=0 → 0.42`；`i<3 → 0.3/i`；`i<4 → 0.02/i`（Insane：`i<4 → 0.3/i`）（`:418-430`）。
 - `fabricator`：资金 >2000 且 `i<5` → `0.11` 或 `0.07/(0.2*assignTask+i)`；`AntiNukeLaucher` → `0.06`/`0.05/(...)`；`laserDefence`（`i=0`）→ `0.018`；`repairbay`（`i=0`）→ `0.02`；`experimentalLandFactory`（hard+ 且资金 >15000）→ `0.04`，>55000 → `0.03`。
 - 自定义建筑（`:445-462`）：`f2 = buildPriority`；`i < recommendedInEachBaseNum` → `recommendedInEachBasePriorityIfUnmet`；`i == 0` → `+= nonInBaseExtraPriority`；`assignTask == 0` → `+= nonGlobalExtraPriority`；`relatedUnits` 的 assignTask/数量累加进同一个 `i`；`type.p() && findClosestResource() == null` → `-2`（排除）。
+- 当前资源包的 `fabricatorT1` 走自定义建筑评分。含 `fabricator` 段的 Hard-up v4 覆盖基础分、全队首座加分与两个配额，字段映射见 `HARDUP_DIMENSIONS.md`。
 - 注入钩子：`adjuster.adjust(type, f2)` 在原版分数之后运行，返回负数即排除；无参版本行为不变。
 - 选择：`f2 >= 0 && (f2 > f || random < 0.01)` → **平手时先遍历到的赢**（`ae` 中内置枚举通常在前）；结果写入 `lastFoundBuildingPriority`（`:480`，读取 `:1255`）。
 

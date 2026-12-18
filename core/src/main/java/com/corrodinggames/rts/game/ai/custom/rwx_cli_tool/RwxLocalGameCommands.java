@@ -245,8 +245,8 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
         if (command == RwxCliCommands.Command.MAP_PLACE) {
             validateOptions(arguments, new String[] {"--builder", "--type", "--x", "--y", "--radius"});
             int searchRadius = parseOptionalInt(arguments, "--radius", 2);
-            if (searchRadius < 0 || searchRadius > 10) {
-                throw new IllegalArgumentException("--radius must be an integer from 0 to 10");
+            if (searchRadius < 0 || searchRadius > 25) {
+                throw new IllegalArgumentException("--radius must be an integer from 0 to 25");
             }
             return formatPlacement(service.canPlace(
                     parseLong("--builder", requiredOption(arguments, "--builder")),
@@ -331,6 +331,10 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
         if (command == RwxCliCommands.Command.SURRENDER) {
             requireNoArguments(arguments);
             return service.surrender();
+        }
+        if (command == RwxCliCommands.Command.ABORT) {
+            validateOptions(arguments, new String[] {"--reason"});
+            return service.abort(optionalValue(arguments, "--reason"));
         }
         if (command == RwxCliCommands.Command.STEP) {
             validateOptions(arguments, new String[] {"--seconds", "--timeout-ms"});
@@ -1206,8 +1210,8 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
         int radius = 2;
         if (rawRadius != null) {
             long parsed = parseLong("--radius", rawRadius);
-            if (parsed < 0 || parsed > 10) {
-                throw new IllegalArgumentException("--radius must be an integer from 0 to 10");
+            if (parsed < 0 || parsed > 25) {
+                throw new IllegalArgumentException("--radius must be an integer from 0 to 25");
             }
             radius = (int) parsed;
         }
@@ -1611,6 +1615,9 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
                     .append(',').append((int) (float) unit.rallyY);
         }
         output.append("\ntransport: ").append(unit.transportId == null ? "none" : unit.transportId);
+        if (unit.transportedUnitCount != null) {
+            output.append("\ntransportedUnits: ").append(unit.transportedUnitCount);
+        }
         appendQueue(output, "productionQueue", unit.productionQueue);
         appendQueue(output, "waypointQueue", unit.waypointQueue);
         return output.toString();
@@ -1740,20 +1747,21 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
         for (String option : valueOptions) values.add(option);
         java.util.HashSet<String> flags = new java.util.HashSet<>();
         for (String option : flagOptions) flags.add(option);
+        String hint = optionsHint(valueOptions, flagOptions);
         for (int index = 0; index < arguments.size(); index++) {
             String token = arguments.get(index);
             String normalized = token.toLowerCase(Locale.ROOT);
             if (values.contains(normalized)) {
                 if (index + 1 >= arguments.size() || arguments.get(index + 1).startsWith("--")) {
-                    throw new IllegalArgumentException(token + " requires exactly one value");
+                    throw new IllegalArgumentException(token + " requires exactly one value" + hint);
                 }
                 index++;
             } else if (flags.contains(normalized)) {
                 // Boolean flag: no following argv value.
             } else if (token.startsWith("--")) {
-                throw new IllegalArgumentException("Unknown option: " + token);
+                throw new IllegalArgumentException("Unknown option: " + token + hint);
             } else {
-                throw new IllegalArgumentException("Unexpected argument: " + token);
+                throw new IllegalArgumentException("Unexpected argument: " + token + hint);
             }
         }
     }
@@ -1761,15 +1769,31 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
     private static void rejectUnknownFlags(List<String> arguments, String... known) {
         java.util.HashSet<String> accepted = new java.util.HashSet<>();
         for (String flag : known) accepted.add(flag);
+        String hint = optionsHint(new String[0], known);
         for (int index = 0; index < arguments.size(); index++) {
             String token = arguments.get(index);
             if (token.startsWith("--")) {
                 if (!accepted.contains(token.toLowerCase(Locale.ROOT))) {
-                    throw new IllegalArgumentException("Unknown option: " + token);
+                    throw new IllegalArgumentException("Unknown option: " + token + hint);
                 }
                 index++;
             }
         }
+    }
+
+    /**
+     * The command's own option list, appended to a usage error.
+     *
+     * <p>A caller that guessed an option from a neighbouring command — the classic case is
+     * {@code --queue} on {@code order-action}, which only the movement and build orders take — has
+     * nothing to go on from a bare "unknown option" line, so it either retries the wrong flag or
+     * falls back to a command that does not do the job.</p>
+     */
+    private static String optionsHint(String[] valueOptions, String... flagOptions) {
+        StringBuilder text = new StringBuilder("[valid:");
+        for (String value : valueOptions) text.append(' ').append(value);
+        for (String flag : flagOptions) text.append(' ').append(flag);
+        return text.append(']').toString();
     }
 
     private static Float parseFloat(String flag, String value) {
@@ -2160,6 +2184,14 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
         try {
             return service.issue(order);
         } catch (IllegalArgumentException failure) {
+            if ((order.type == RwxLocalGameTypes.OrderType.BUILD
+                    || order.type == RwxLocalGameTypes.OrderType.ACTION)
+                    && RwxLocalGameTypes.isCreditShortage(failure)) {
+                String keepHint = activeKeepRuleHint();
+                if (keepHint != null) {
+                    throw new IllegalArgumentException(failure.getMessage() + "\n" + keepHint);
+                }
+            }
             boolean retriedLater = RwxLocalGameTypes.isCreditShortage(failure)
                     || failure instanceof RwxEngineLocalGameService.UpgradeInProgressException;
             if (order.allowUnaffordable && !retriedLater) {
@@ -2167,6 +2199,31 @@ public final class RwxLocalGameCommands implements RwxCliCommandExecutor {
                         + " —— 这不是资金问题，--allow-unaffordable 不会重试它");
             }
             throw failure;
+        }
+    }
+
+    /** A short, best-effort clue after a real credit shortage; never hides the original error. */
+    private String activeKeepRuleHint() {
+        try {
+            RwxLocalGameTypes.KeepPage page = service.keeps();
+            int rules = 0;
+            int queued = 0;
+            for (RwxLocalGameTypes.KeepRuleSnapshot rule : page.rules) {
+                // A manual production command deliberately pauses its keep rule. It cannot spend
+                // credits, so mentioning it here would be misleading.
+                if (rule.state != null && rule.state.contains("暂停")) continue;
+                rules++;
+                queued += Math.max(0, rule.queued);
+            }
+            if (rules == 0) return null;
+            return "提示：检测到 " + rules + " 条自动补产规则"
+                    + (queued == 0 ? "；可用 " : "（当前同型队列 " + queued + " 项）；可用 ")
+                    + RwxCliCommands.Command.KEEP_LIST.commandName() + " 检查，"
+                    + RwxCliCommands.Command.KEEP_CLEAR.commandName() + " 停止。";
+        } catch (RuntimeException ignored) {
+            // The failed order still deserves its original explanation even if this optional
+            // diagnostic is unavailable (for example, a minimal test service).
+            return null;
         }
     }
 

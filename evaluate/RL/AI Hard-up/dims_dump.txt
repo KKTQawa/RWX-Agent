@@ -1,0 +1,125 @@
+dim=123 knobs=77 group=[('weights', 46, 46.0, 3.5)]
+  0  经济节拍                                           float step=5     grid=[2,24] init=5
+  1  战术节拍                                           float step=5     grid=[6,60] init=16
+  2  战略节拍                                           float step=5     grid=[18,180] init=50
+  3  基地原版建造尝试的基础间隔                                  int   step=5     grid=[16,130] init=54
+  4  升级检查间隔                                         int   step=5     grid=[20,360] init=50
+  5  每基地生产循环的成功排单上限                                 int   step=1     grid=[8,40] init=12
+  6  升级预存信用点                                        float step=100   grid=[30,50] init=41
+  7  每轮升级上限                                         float step=1     grid=[0,6] init=0
+  8  采掘器·首座（钱<5000）                                 float step=0.01  grid=[60,99] init=98
+  9  采掘器·后续（÷count）                                 float step=0.01  grid=[10,60] init=25
+ 10  陆工厂·首座                                         float step=0.01  grid=[35,95] init=80
+ 11  陆工厂·后续（÷assign+2count）                         float step=0.01  grid=[20,80] init=46
+ 12  空工厂·首座                                         float step=0.01  grid=[25,90] init=48
+ 13  空工厂·后续（÷assign+count）                          float step=0.01  grid=[15,60] init=29
+ 14  海工厂·首座（仅寻路过载）                                  float step=0.01  grid=[10,70] init=30
+ 15  海工厂·后续                                         float step=0.01  grid=[5,30] init=10
+ 16  炮台·首座                                          float step=0.01  grid=[20,90] init=47
+ 17  炮台·后续（÷count，count≤2）                          float step=0.01  grid=[15,70] init=35
+ 18  防空炮塔·首座                                        float step=0.01  grid=[20,85] init=42
+ 19  防空炮塔·后续（÷count）                                float step=0.01  grid=[12,60] init=30
+ 20  极光防御·首座（须>0.01，否则要4800存款）                      float step=0.001 grid=[11,50] init=18
+ 21  修复湾·首座（须>0.01）                                 float step=0.001 grid=[11,50] init=20
+ 22  资源制造仪·首座（钱>2000）                               float step=0.01  grid=[3,35] init=11
+ 23  资源制造仪·后续（÷0.2assign+count）                     float step=0.005 grid=[4,50] init=14
+ 24  反核发射井·首座                                       float step=0.005 grid=[4,40] init=12
+ 25  反核发射井·后续                                       float step=0.005 grid=[4,30] init=10
+ 26  实验陆工厂·首座（需钱>15000）                             float step=0.005 grid=[4,40] init=8
+ 27  实验陆工厂·后续（固定分）                                  float step=0.005 grid=[2,30] init=6
+ 28  globalTimer 每帧额外衰减                             float step=0.5   grid=[0,24] init=0
+ 29  工兵队规模                                          int   step=1     grid=[4,20] init=8
+ 30  进攻群容量·第 6–25 支                                 int   step=1     grid=[5,30] init=7
+ 31  进攻群容量·第 26 支起                                  int   step=1     grid=[6,50] init=7
+ 32  海上投送群规模                                        int   step=1     grid=[4,25] init=5
+ 33  补兵冷却门槛（unitProductionTimer<本值，帧）               int   step=1     grid=[20,200] init=50
+ 34  补海军的建筑数门槛（buildingCount<本值）                    int   step=1     grid=[4,40] init=12
+ 35  出兵前资金门槛                                        int   step=100   grid=[0,30] init=0
+ 36  编队常规补令间隔                                       int   step=20    grid=[9,80] init=40
+ 37  防御编队保护对象后撤血量线                                  int   step=5     grid=[2,11] init=10
+ 38  防御编队保护对象恢复血量线                                  int   step=5     grid=[12,19] init=12
+ 39  集结距离采样上界的下限                                    int   step=10    grid=[45,160] init=72
+ 40  每基地生产循环最多尝试次数                                  int   step=1     grid=[4,20] init=12
+ 41  生产分数上限                                         float step=0.05  grid=[70,100] init=70
+ 42  高资金档资金门槛                                       int   step=50    grid=[16,46] init=26
+ 43  高资金档分数门槛                                       float step=0.05  grid=[6,40] init=20
+ 44  低资金档资金门槛                                       int   step=50    grid=[4,20] init=6
+ 45  低资金档分数门槛                                       float step=0.05  grid=[40,80] init=60
+ 46  常态目标工兵队数                                       int   step=1     grid=[1,4] init=1
+ 47  激进状态目标工兵队数                                     int   step=1     grid=[1,6] init=2
+ 48  高级基地超过 6 时的目标工兵队数                              int   step=1     grid=[2,8] init=2
+ 49  高级基地超过 11 时的目标工兵队数                             int   step=1     grid=[3,12] init=3
+ 50  前 2 支陆攻队容量                                     int   step=1     grid=[2,15] init=3
+ 51  第 3–5 支陆攻队容量                                   int   step=1     grid=[3,25] init=5
+ 52  满员后进攻准备时长                                      int   step=50    grid=[6,60] init=20
+ 53  招募间隔基数，另加 0–199 随机帧                            int   step=10    grid=[5,70] init=20
+ 54  巡逻移动间隔                                         int   step=50    grid=[16,160] init=80
+ 55  触发进攻弱队解散的单位数阈值                                 int   step=1     grid=[1,6] init=3
+ 56  弱队解散等待                                         int   step=100   grid=[3,40] init=10
+ 57  进攻阶段最长存续时间                                     int   step=100   grid=[60,240] init=110
+ 58  攻击移动随机阈值，抽样范围 0–100 含端点                        int   step=1     grid=[40,95] init=80
+ 59  最大连通水域门槛（格）                                    int   step=250   grid=[4,32] init=12
+ 60  主基地半径（世界单位）                                    int   step=20    grid=[14,60] init=21
+ 61  资源前哨半径（世界单位）                                   int   step=20    grid=[9,45] init=18
+ 62  前沿据点半径（世界单位）                                   int   step=10    grid=[18,50] init=31
+ 63  资源扫描筹建拥堵阈值                                     int   step=1     grid=[0,6] init=2
+ 64  同时存在的前沿据点上限                                    int   step=1     grid=[1,10] init=3
+ 65  成功创建资源前哨后的有效冷却                                 int   step=100   grid=[6,50] init=20
+ 66  成功创建前沿据点后的冷却                                   int   step=250   grid=[5,40] init=20
+ 67  建造失败后扣减的等待帧数                                   int   step=20    grid=[1,16] init=6
+ 68  选址总尝试次数                                        int   step=1     grid=[5,30] init=15
+ 69  制造器聚类选址尝试次数                                    int   step=1     grid=[1,12] init=6
+ 70  海工厂初始选址半径                                      int   step=20    grid=[15,50] init=30
+ 71  海工厂选址失败后半径增量                                   int   step=25    grid=[2,8] init=4
+ 72  运输编组数量上限                                       int   step=1     grid=[1,15] init=3
+ 73  每运输组目标载具数                                      int   step=1     grid=[1,7] init=1
+ 74  开始卸载后的运输任务超时                                   int   step=100   grid=[8,32] init=17
+ 75  卸载目标初次采样抖动（每轴）                                 int   step=10    grid=[2,10] init=4
+ 76  普通升级抽签概率倍率                                     float step=0.05  grid=[4,80] init=20
+--- weights 77..122 ---
+ 77  c_tank
+ 78  hoverTank
+ 79  heavyTank
+ 80  heavyHoverTank
+ 81  c_artillery
+ 82  plasmaTank
+ 83  missileTank
+ 84  c_laserTank
+ 85  scout
+ 86  mechGun
+ 87  mechMissile
+ 88  mechArtillery
+ 89  mechMinigun
+ 90  mechBunker
+ 91  c_interceptor
+ 92  heavyInterceptor
+ 93  gunShip
+ 94  amphibiousJet
+ 95  battleShip
+ 96  missileShip
+ 97  attackSubmarine
+ 98  fireBee
+ 99  experimentalHoverTank
+100  c_experimentalTank
+101  experimentalDropship
+102  experimentalSpider
+103  c_mammothTank
+104  heavyArtillery
+105  mechFlame
+106  mechHeavyMissile
+107  mechLaser
+108  mechLightning
+109  aaBeamGunship
+110  bomber
+111  c_helicopter
+112  lightGunship
+113  missileAirship
+114  experiementalCarrier
+115  gunBoat
+116  heavyAAShip
+117  heavyBattleship
+118  heavyMissileShip
+119  heavySub
+120  lightSub
+121  nautilusSubmarine
+122  nautilusSubmarineLand

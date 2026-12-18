@@ -106,7 +106,7 @@ public class LogicBooleanGameFunctions {
         public boolean read(OrderableUnit orderableUnit) {
             boolean z = true;
             GameEngine gameEngine = GameEngine.getInstance();
-            if (this.nukesEnabled && gameEngine.isInGameOrLobby() && gameEngine.networkEngine.roomSettings.noNukes) {
+            if (this.nukesEnabled && gameEngine.areNukesDisabled()) {
                 z = false;
             }
             return z;

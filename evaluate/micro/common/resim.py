@@ -35,6 +35,12 @@ def resim(directory: Path, dist: Path | None = None, java: str | None = None, ti
         (temp / "replays").mkdir()
         copy = temp / "replays/match.replay"
         shutil.copyfile(replay, copy)
+        # A generated (non-official) map is recorded as /SD/rustedWarfare/maps/<file>, which the
+        # engine resolves from <data dir>/mods/maps/. The run keeps that map next to meta.json, so
+        # stage it inside the isolated data dir instead of relying on a path that moved.
+        (temp / "mods" / "maps").mkdir(parents=True)
+        for generated in directory.glob("*.tmx"):
+            shutil.copyfile(generated, temp / "mods" / "maps" / generated.name)
         # The engine resolves replay names as "replays/<name>" relative to the process cwd
         # (getGameDataPath() is empty on desktop), while assets come from -Dlaunch.dir.
         # Run inside the isolated data dir so the copy is found without touching <repo>/replays.

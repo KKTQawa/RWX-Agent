@@ -7,11 +7,13 @@ import com.corrodinggames.rts.gameFramework.GameEngine;
 import java.io.*;
 import java.util.*;
 
-/** CASE1 opponent: opening rally, shared attack-move, and supported low-health retreat. */
+/** CASE1 opponent: shared attack-move and supported low-health retreat. */
 public final class Case1EnemyStrategy implements AiStrategy {
     public static final int CODE=14;
     private int nextDecisionTick;
     private double activeAfterFrames;
+    // CASE1 no longer rallies (every side is already clustered at its spawn), but these slots stay in
+    // the save/restore wire format so existing replays keep loading.
     private boolean rallyStarted, rallyComplete;
     private float rallyX, rallyY;
     private long sharedTargetId=-1;
@@ -33,23 +35,11 @@ public final class Case1EnemyStrategy implements AiStrategy {
         List<OrderableUnit> units=context.ownUnits().stream().filter(u->u.r().v().equals("c_mammothTank")).sorted(Comparator.comparingLong(u->u.objectId)).toList();
         if(units.isEmpty())return;
         pressure.keySet().removeIf(id->units.stream().noneMatch(u->u.objectId==id));
-        if(!rallyStarted) {
-            OrderableUnit anchor=units.get(new Random(units.get(0).objectId^context.tick()).nextInt(units.size()));
-            rallyX=anchor.posX;rallyY=anchor.posY;rallyStarted=true;
-            context.orders().move(rallyX,rallyY,units.toArray(new OrderableUnit[0]));
-            return;
-        }
-        boolean launching=!rallyComplete;
-        if(!rallyComplete) {
-            double radius=40+units.stream().mapToDouble(u->u.radius).max().orElse(0)*Math.sqrt(units.size());
-            if(units.stream().anyMatch(u->Math.hypot(u.posX-rallyX,u.posY-rallyY)>radius))return;
-            rallyComplete=true;
-        }
         List<BaseUnit> enemies=context.visibleEnemies().stream().filter(u->u.team.teamId==Case1Duel.SELF_TEAM).sorted(Comparator.comparingLong(u->u.objectId)).toList();
         BaseUnit sharedTarget=enemies.stream().filter(u->u.objectId==sharedTargetId).findFirst().orElse(null);
         if(sharedTarget==null) {
-            double centerX=units.stream().mapToDouble(u->u.posX).average().orElse(rallyX);
-            double centerY=units.stream().mapToDouble(u->u.posY).average().orElse(rallyY);
+            double centerX=units.stream().mapToDouble(u->u.posX).average().orElse(0);
+            double centerY=units.stream().mapToDouble(u->u.posY).average().orElse(0);
             sharedTarget=enemies.stream().min(Comparator.comparingDouble(u->Math.hypot(u.posX-centerX,u.posY-centerY))).orElse(null);
             sharedTargetId=sharedTarget==null?-1:sharedTarget.objectId;
         }
@@ -93,7 +83,7 @@ public final class Case1EnemyStrategy implements AiStrategy {
                 }
             }
             UnitCommand current=unit.getCurrentWaypoint();
-            if(!launching&&current!=null&&current.getCommandType()==UnitCommandType.move&&target!=null&&!target.isDead
+            if(current!=null&&current.getCommandType()==UnitCommandType.move&&target!=null&&!target.isDead
                     &&Math.hypot(unit.posX-current.getTargetX(),unit.posY-current.getTargetY())>8)continue;
             if(sharedTarget!=null&&!same(current,UnitCommandType.attackMove,sharedTarget.posX,sharedTarget.posY,20))context.orders().attackMove(sharedTarget.posX,sharedTarget.posY,unit);
         }

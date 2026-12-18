@@ -1,0 +1,36 @@
+{
+  "maps": [
+    {
+      "name": "[z;p10]Crossing Large (10p)",
+      "map": "assets/maps/skirmish/[z;p10]Crossing Large (10p).tmx",
+      "teams": [
+        {"spawn": 1, "ai": "candidate"},
+        {"spawn": 2, "ai": "rwx.original.impossible"},
+        {"spawn": 3, "ai": "candidate"},
+        {"spawn": 4, "ai": "rwx.original.impossible"},
+        {"spawn": 5, "ai": "candidate"},
+        {"spawn": 6, "ai": "opponent"},
+        {"spawn": 7, "ai": "candidate"},
+        {"spawn": 8, "ai": "opponent"},
+        {"spawn": 9, "ai": "candidate"},
+        {"spawn": 10, "ai": "opponent"}
+      ]
+    },
+    {
+      "name": "[z;p10]Two Sides Remake (10p)",
+      "map": "assets/maps/skirmish/[z;p10]Two Sides Remake (10p).tmx",
+      "teams": [
+        {"spawn": 1, "ai": "candidate"},
+        {"spawn": 2, "ai": "rwx.original.impossible"},
+        {"spawn": 3, "ai": "candidate"},
+        {"spawn": 4, "ai": "opponent"},
+        {"spawn": 5, "ai": "candidate"},
+        {"spawn": 6, "ai": "opponent"},
+        {"spawn": 7, "ai": "candidate"},
+        {"spawn": 8, "ai": "opponent"},
+        {"spawn": 9, "ai": "candidate"},
+        {"spawn": 10, "ai": "opponent"}
+      ]
+    }
+  ]
+}

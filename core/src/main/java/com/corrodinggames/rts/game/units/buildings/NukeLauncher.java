@@ -53,6 +53,12 @@ public class NukeLauncher extends FactoryWithQueue {
 
     /* JADX INFO: renamed from: h */
     static AbstractUnitAction launchNukeAction = new AbstractUnitAction(142) { // from class: com.corrodinggames.rts.game.units.d.q.1
+        @Override
+        public boolean isNotAvailable(BaseUnit baseUnit) {
+            return com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.blocksLauncherActions(GameEngine.getInstance())
+                    || super.isNotAvailable(baseUnit);
+        }
+
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
         /* JADX INFO: renamed from: a */
         public String getDescription() {
@@ -103,12 +109,18 @@ public class NukeLauncher extends FactoryWithQueue {
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
         /* JADX INFO: renamed from: a */
         public boolean canAfford(BaseUnit baseUnit, boolean z) {
-            return ((NukeLauncher) baseUnit).nukeCount > 0;
+            return !isNotAvailable(baseUnit) && ((NukeLauncher) baseUnit).nukeCount > 0;
         }
     };
 
     /* JADX INFO: renamed from: i */
     static AbstractUnitAction buildNukeAction = new PopupQueueAction(143) { // from class: com.corrodinggames.rts.game.units.d.q.2
+        @Override
+        public boolean isNotAvailable(BaseUnit baseUnit) {
+            return com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.blocksLauncherActions(GameEngine.getInstance())
+                    || super.isNotAvailable(baseUnit);
+        }
+
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
         /* JADX INFO: renamed from: g */
         public boolean isHighPriority() {
@@ -335,7 +347,7 @@ public class NukeLauncher extends FactoryWithQueue {
 
     public void a(float f, float f2) {
         GameEngine gameEngine = GameEngine.getInstance();
-        if (this.nukeCount <= 0) {
+        if (this.nukeCount <= 0 || com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.blocksLauncherActions(gameEngine)) {
             return;
         }
         if (Utility.distanceSq(this.posX, this.posY, f, f2) < 202500.0f) {

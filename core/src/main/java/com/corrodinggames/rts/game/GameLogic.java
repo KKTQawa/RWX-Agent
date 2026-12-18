@@ -590,6 +590,7 @@ public class GameLogic extends GameEngine {
     /* JADX INFO: renamed from: f */
     public void resetFlags() {
         resetGame(false);
+        evaluate.utils.EngineEvidence.gameLeft();
         this.hasLoadedLevel = false;
         this.isMenuBackgroundMap = false;
         this.exitGameThread = false;
@@ -634,6 +635,7 @@ public class GameLogic extends GameEngine {
         this.globalSeed = 0;
         Utility.resetSharedRandomSeed();
         this.networkEngine.t();
+        if (!z2) com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.prepareMap(this, gameMode);
         loadLevel("Resetting game state");
         if (!z2) {
             this.hasWonGame = false;
@@ -706,7 +708,10 @@ public class GameLogic extends GameEngine {
                 CustomUnitConfig.spawnOnNewMapAccordingToTeamColors();
             }
             if (!this.networkEngine.networkGameActive && !this.replayEngine.j()) {
-                this.networkEngine.roomSettings.incomeMultiplier = 1.0f;
+                // 单人地图没有房间收入可设：默认仍是 1.0，`rwx-mission-start --income` 会把它换掉。
+                this.networkEngine.roomSettings.incomeMultiplier =
+                        com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxIncomeOverride.value();
+                log("RWX income multiplier (single player): " + this.networkEngine.roomSettings.incomeMultiplier);
                 this.networkEngine.roomSettings.randomSeed = Utility.getRandomIntInRange(1, 1000000000);
             }
             this.globalSeed = this.networkEngine.roomSettings.randomSeed;
@@ -932,6 +937,9 @@ public class GameLogic extends GameEngine {
                 this.gameUI.clearSelection();
             }
             this.unitSpatialIndex.a(this.tileMap);
+            if (!z2 && gameMode == GameMode.normal && !isInGameOrLobby()) {
+                com.corrodinggames.rts.gameFramework.mission.RwxWinCondition.beforeVictoryCheck(this, this.missionEngine);
+            }
             if (!z2) {
                 this.musicManager.onNewGame();
             }
@@ -975,6 +983,9 @@ public class GameLogic extends GameEngine {
                 } else {
                     this.replayEngine.a(z2, gameMode);
                 }
+            }
+            if (!z2 && gameMode == GameMode.normal) {
+                com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.gameLoaded(this);
             }
             if (PathEngine.m) {
             }
@@ -1589,6 +1600,7 @@ public class GameLogic extends GameEngine {
         this.gameStatistics.b();
         evaluate.utils.EngineEvidence.afterTick();
         com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.afterTick();
+        com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.afterTick(this);
     }
 
     /* JADX INFO: renamed from: a */
@@ -1735,8 +1747,13 @@ public class GameLogic extends GameEngine {
                 drawUI(f);
                 this.performanceProfiler.b(ProfilerSection.draw_gui);
             }
-            if (includeUi && this.settingsEngine.showFps && this.pauseTransition == 0.0f && !this.isMenuOpen && !this.isPaused) {
-                this.renderGraphicsEngine.a(this.fpsString, 100.0f, 35.0f, this.fpsPaint);
+            if (includeUi && !com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.active()
+                    && (this.settingsEngine.showFps || com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaMode.active())
+                    && this.pauseTransition == 0.0f && !this.isMenuOpen && !this.isPaused) {
+                // 缩放比例画在 fps 后面，暂停时 fps 不刷新也能看到当前倍率。
+                this.renderGraphicsEngine.a(
+                        com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaMode.fpsLabel(
+                                this.fpsString, this.zoom), 100.0f, 35.0f, this.fpsPaint);
             }
             if (includeUi && safeModeReasonText != null) {
                 this.renderGraphicsEngine.a(safeModeReasonText, 100.0f, 85.0f, this.fpsPaint);

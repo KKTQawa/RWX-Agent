@@ -1,0 +1,15 @@
+{
+ "comment": "满席 10p 团战回放：Two Sides Remake（官方）+ Crossing Large（官方），1/3/5/7/9 号位我方、偶数位 VH。",
+ "maps": [
+  {"name": "Two Sides Remake (10p)", "map": "assets/maps/skirmish/[z;p10]Two Sides Remake (10p).tmx",
+   "teams": [{"spawn": 1, "ai": "candidate"}, {"spawn": 2, "ai": "opponent"}, {"spawn": 3, "ai": "candidate"},
+             {"spawn": 4, "ai": "opponent"}, {"spawn": 5, "ai": "candidate"}, {"spawn": 6, "ai": "opponent"},
+             {"spawn": 7, "ai": "candidate"}, {"spawn": 8, "ai": "opponent"}, {"spawn": 9, "ai": "candidate"},
+             {"spawn": 10, "ai": "opponent"}]},
+  {"name": "Crossing Large (10p)", "map": "assets/maps/skirmish/[z;p10]Crossing Large (10p).tmx",
+   "teams": [{"spawn": 1, "ai": "candidate"}, {"spawn": 2, "ai": "opponent"}, {"spawn": 3, "ai": "candidate"},
+             {"spawn": 4, "ai": "opponent"}, {"spawn": 5, "ai": "candidate"}, {"spawn": 6, "ai": "opponent"},
+             {"spawn": 7, "ai": "candidate"}, {"spawn": 8, "ai": "opponent"}, {"spawn": 9, "ai": "candidate"},
+             {"spawn": 10, "ai": "opponent"}]}
+ ]
+}

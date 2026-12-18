@@ -1,8 +1,13 @@
 package com.corrodinggames.rts.game.ai.custom.rwx_cli_tool;
 
 import com.corrodinggames.rts.game.PlayerTeam;
+import com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection;
 import com.corrodinggames.rts.game.ai.strategy.AiDefinition;
 import com.corrodinggames.rts.game.ai.strategy.AiRegistry;
+import com.corrodinggames.rts.gameFramework.GameEngine;
+import com.corrodinggames.rts.gameFramework.ReplayEngine;
+import com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules;
+import com.corrodinggames.rts.gameFramework.mission.RwxWinCondition;
 import com.corrodinggames.rts.gameFramework.network.GameRoomSettings;
 import io.github.rwx.app.BattleRoomController;
 import io.github.rwx.app.BattleRoomLaunchController;
@@ -22,6 +27,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -53,21 +62,44 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     /** startingCredits 档位 → 金额，与 NetworkEngine.e(int) 一致。 */
     private static final int[] STARTING_CREDITS = {4000, 0, 1000, 2000, 5000, 10000, 50000, 100000, 200000};
     private static final String[] FOG_NAMES = {"none", "basic", "los"};
+    /** `rwx-mission-start` 的评测口径默认值：中等 AI、收入 ×2。 */
+    private static final int MISSION_DEFAULT_DIFFICULTY = 0;
+    private static final float MISSION_DEFAULT_INCOME = 2.0f;
 
     private final GameSession gameSession;
     private final BattleRoomController battleRoomController;
     private final BattleRoomLaunchController battleRoomLaunchController;
     private final ScreenNavigator navigator;
+    /** 战役 + 挑战地图（`maps/normal`、`maps/challenge`），由 app 层按需列出。 */
+    private final Supplier<List<MapEntry>> missionMaps;
+    private final BooleanSupplier mapLaunchPending;
+    /** 以单人地图方式（不经过房间）开始一张战役/挑战图，由 app 层接到正常的选关开局路径。 */
+    private final Function<MapEntry, CompletableFuture<?>> startMission;
 
     public RwxLocalBattleRoomCommands(
             GameSession gameSession,
             BattleRoomController battleRoomController,
             BattleRoomLaunchController battleRoomLaunchController,
             ScreenNavigator navigator) {
+        this(gameSession, battleRoomController, battleRoomLaunchController, navigator, List::of, () -> false,
+                map -> CompletableFuture.failedFuture(new IllegalStateException("Standalone mission launch is unavailable")));
+    }
+
+    public RwxLocalBattleRoomCommands(
+            GameSession gameSession,
+            BattleRoomController battleRoomController,
+            BattleRoomLaunchController battleRoomLaunchController,
+            ScreenNavigator navigator,
+            Supplier<List<MapEntry>> missionMaps,
+            BooleanSupplier mapLaunchPending,
+            Function<MapEntry, CompletableFuture<?>> startMission) {
         this.gameSession = gameSession;
         this.battleRoomController = battleRoomController;
         this.battleRoomLaunchController = battleRoomLaunchController;
         this.navigator = navigator;
+        this.missionMaps = missionMaps;
+        this.mapLaunchPending = mapLaunchPending;
+        this.startMission = startMission;
     }
 
     @Override
@@ -115,25 +147,204 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
                                     + "or rwx-game-surrender to end it before starting another");
                 }
                 boolean replay = false;
+                boolean cua = false;
+                boolean collect = false;
                 for (String argument : arguments) {
                     if ("--record".equalsIgnoreCase(argument)) {
                         replay = true;
+                    } else if ("--cua".equalsIgnoreCase(argument)) {
+                        cua = true;
+                    } else if ("--collect".equalsIgnoreCase(argument)) {
+                        collect = true;
                     } else {
                         throw new IllegalArgumentException(
                                 "Unsupported option for " + command.commandName() + ": " + argument
-                                        + " (only --record is accepted)");
+                                        + " (only --record, --cua and --collect are accepted)");
                     }
+                }
+                if (collect) {
+                    if (!cua) throw new IllegalArgumentException("--collect requires --cua");
+                    RwxCuaCollection.arm();
+                    replay = true;
+                }
+                if (cua) {
+                    // 键鼠评测：界面进入 CUA 模式（fps 旁显示缩放比例、隐藏设置入口）。
+                    com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaMode.start();
                 }
                 if (replay) {
                     com.corrodinggames.rts.gameFramework.ReplayEngine.requestLocalRecording();
                 }
-                battleRoomLaunchController.startBattleRoomGame();
-                return replay
-                        ? "已请求开始游戏\n已请求完整回放录制：从 tick 0 开始，结束后文件写入 replays/ 目录"
-                        : "已请求开始游戏";
+                try {
+                    battleRoomLaunchController.startBattleRoomGame();
+                } catch (RuntimeException error) {
+                    if (collect) {
+                        RwxCuaCollection.cancelArm();
+                        ReplayEngine.clearLocalRecordingRequest();
+                    }
+                    throw error;
+                }
+                StringBuilder started = new StringBuilder("已请求开始游戏");
+                if (replay) {
+                    started.append("\n已请求完整回放录制：从 tick 0 开始，结束后文件写入 replays/ 目录");
+                }
+                if (collect) {
+                    started.append("\n采集模式：隐藏 fps 和缩放比例，终局自动关闭 GUI；视频和键鼠可手动开始采集");
+                } else if (cua) {
+                    started.append("\n已进入 CUA 键鼠模式：缩放比例显示在 fps 之后，设置入口已关闭");
+                }
+                return started.toString();
             default:
                 return "error: command is not implemented: " + command.commandName();
         }
+    }
+
+    /**
+     * `rwx-mission-start --name <战役/挑战地图> [--record] [--income <倍率>] [--difficulty <AI>]`：
+     * **不经过房间**，直接用单人地图方式开局。
+     *
+     * <p>战役图里的队伍、`team_info` 起始资金、雾和触发器都是按单人局写的；走房间会被房间的
+     * 起始资金 / 雾 / 收入盖掉，脚本引用的 team 也可能不存在。这里因此复用正常“选关开局”那条
+     * 路径（{@code GameLaunchController.enterRwGame}，无房间配置），地图自己的配置原样生效。</p>
+     *
+     * <p>评测口径：AI 难度默认中等（0），收入倍率默认 ×2（单人地图本来没有房间收入可设）。</p>
+     */
+    public CompletableFuture<String> startMission(List<String> arguments) {
+        List<MapEntry> maps = missionMaps.get();
+        if (maps == null || maps.isEmpty()) {
+            throw new IllegalStateException("No campaign/challenge maps are available");
+        }
+        // 带值的参数由 optionalValue 解析，flags() 只接受无值开关。
+        boolean list = false;
+        boolean record = false;
+        String requested = optionalValue(arguments, "--name");
+        String incomeValue = optionalValue(arguments, "--income");
+        String difficultyValue = optionalValue(arguments, "--difficulty");
+        String noNukesValue = optionalValue(arguments, "--noNukes");
+        Set<String> values = new LinkedHashSet<>();
+        for (String value : new String[] {requested, incomeValue, difficultyValue, noNukesValue}) {
+            if (value != null) values.add(value);
+        }
+        for (String argument : arguments) {
+            String lower = argument.toLowerCase(Locale.ROOT);
+            if (lower.equals("--list")) list = true;
+            else if (lower.equals("--record")) record = true;
+            else if (lower.equals("--name") || lower.equals("--income") || lower.equals("--difficulty")
+                    || lower.equals("--nonukes")) continue;
+            else if (!values.contains(argument)) throw new IllegalArgumentException("Unsupported option: " + lower);
+        }
+        if (list) {
+            return CompletableFuture.completedFuture("[INFO]战役 / 挑战地图（" + maps.size()
+                    + " 张，左边一列是 --name / -Map 可用的 tmx 文件名）：\n" + missionMapList(maps));
+        }
+        if (requested == null) {
+            throw new IllegalStateException("--name requires a campaign/challenge level (or use --list)");
+        }
+        requireNoLoadedGame(RwxCliCommands.Command.MISSION_START.commandName());
+        if (mapLaunchPending.getAsBoolean()) {
+            throw new IllegalStateException("A map launch is already in progress");
+        }
+        float income = incomeValue == null ? MISSION_DEFAULT_INCOME : incomeMultiplier(incomeValue);
+        int difficulty = difficultyValue == null ? MISSION_DEFAULT_DIFFICULTY : resolveDifficulty(difficultyValue);
+        boolean noNukes = noNukesValue == null || bool(noNukesValue, "--noNukes");
+        String trimmed = stripTmx(requested);
+        MapEntry selected = null;
+        for (MapEntry map : maps) {
+            if (map.getDisplayName().equalsIgnoreCase(trimmed)
+                    || map.getFileName().equalsIgnoreCase(requested)
+                    || stripTmx(map.getFileName()).equalsIgnoreCase(trimmed)
+                    || map.getMapAssetPath().equalsIgnoreCase(requested)) {
+                selected = map;
+                break;
+            }
+        }
+        if (selected == null) {
+            StringBuilder message = new StringBuilder("Not a campaign/challenge map: ").append(requested);
+            java.util.List<MapEntry> candidates = fuzzyMapCandidates(maps, requested);
+            if (candidates.isEmpty()) {
+                message.append("\n").append(missionMapList(maps));
+            } else {
+                message.append("\n你是不是要找：");
+                for (MapEntry candidate : candidates) {
+                    message.append("\n  · ").append(candidate.getFileName())
+                            .append("  (").append(candidate.getDisplayName()).append(")");
+                }
+            }
+            throw new IllegalStateException(message.toString());
+        }
+        // 单人地图的难度与收入没有房间可设：难度写进全局设置（AI 每帧读它），收入走加载期覆盖。
+        GameEngine engine = GameEngine.getInstance();
+        if (engine != null && engine.networkEngine.networkGameActive) {
+            throw new IllegalStateException("Disconnect from the multiplayer room before starting a standalone mission");
+        }
+        if (engine != null && engine.settingsEngine != null) {
+            engine.settingsEngine.aiDifficulty = difficulty;
+        }
+        RwxIncomeOverride.set(income);
+        String mapPath = selected.getMapAssetPath();
+        String mapName = selected.getDisplayName();
+        RwxMissionNukeRules.request(mapPath, noNukes);
+        boolean armedRecording = record && !ReplayEngine.isLocalRecordingRequested();
+        if (armedRecording) ReplayEngine.requestLocalRecording();
+        CompletableFuture<?> loading;
+        try {
+            loading = startMission.apply(selected);
+        } catch (RuntimeException failure) {
+            loading = CompletableFuture.failedFuture(failure);
+        }
+        return loading.whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                RwxMissionNukeRules.cancel(mapPath);
+                if (armedRecording) ReplayEngine.clearLocalRecordingRequest();
+            }
+        }).thenApply(ignored -> {
+            GameEngine loaded = GameEngine.getInstance();
+            return "[INFO]已开局：" + mapName
+                    + "\n胜利条件：" + RwxWinCondition.describeMissionVictory(loaded.missionEngine)
+                    + "\n核武器：" + (loaded.areNukesDisabled() ? "禁用" : "启用");
+        });
+    }
+
+    /**
+     * `--list` 正文：按战役/挑战分组编号，每行左边是 `--name`/`-Map` 直接能用的 tmx 文件名，
+     * 右边是显示名（两者 `--name` 都认）。文件名对齐，方便整列复制。
+     */
+    private static String missionMapList(List<MapEntry> maps) {
+        int width = 0;
+        for (MapEntry map : maps) width = Math.max(width, map.getFileName().length());
+        StringBuilder text = new StringBuilder();
+        int numberWidth = String.valueOf(maps.size()).length();
+        int index = 0;
+        for (boolean campaign : new boolean[] {true, false}) {
+            List<MapEntry> group = new ArrayList<>();
+            for (MapEntry map : maps) {
+                if (isCampaignLevel(map) == campaign) group.add(map);
+            }
+            if (group.isEmpty()) continue;
+            text.append("\n").append(campaign ? "战役" : "挑战")
+                    .append("（").append(group.size()).append("）");
+            for (MapEntry map : group) {
+                index++;
+                String fileName = map.getFileName();
+                text.append("\n  ").append(String.format("%" + numberWidth + "d. ", index)).append(fileName)
+                        .append(" ".repeat(Math.max(1, width - fileName.length() + 3)))
+                        .append(map.getDisplayName());
+            }
+        }
+        return text.toString();
+    }
+
+    /**
+     * 战役图放 `maps/normal/`、挑战图放 `maps/challenge/`；{@link MapEntry#getType()} 对这些条目
+     * 一直是默认的 `Skirmish`（构造时没传），所以只能按资源路径分。
+     */
+    private static boolean isCampaignLevel(MapEntry map) {
+        String path = map.getMapAssetPath().replace('\\', '/');
+        return path.contains("/normal/") || path.startsWith("maps/normal");
+    }
+
+    /** 去掉 `.tmx` 后缀，供 `--name` 同时认“带后缀 / 不带后缀”两种写法。 */
+    private static String stripTmx(String name) {
+        return name == null ? "" : name.replaceAll("(?i)\\.tmx$", "");
     }
 
     /** 进入本地战役室：优先 King of the Middle，否则第一张遭遇战地图。 */
@@ -167,11 +378,15 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
      */
     private void requireNoLoadedGame(String command) {
         if (!isGameLoaded()) return;
+        String hint = RwxCliCommands.Command.MISSION_START.commandName().equals(command)
+                // 投降/中止都不会释放这一局：mission-start 要换关卡只能换进程。
+                ? "Use rwx-game-restart to replay this map in place; to start another level, "
+                        + "run rwx-exit and launch the game again (one process holds one loaded match)."
+                : "Use rwx-game-restart to replay this map, or rwx-game-surrender "
+                        + "to end it before changing the room";
         throw new IllegalStateException(
                 command + " is unavailable while a game is loaded: stopping the engine here makes the "
-                        + "Slick renderer throw (GameLogic.drawGame NPE) and ends the process. "
-                        + "Use rwx-game-restart to replay this map, or rwx-game-surrender "
-                        + "to end it before changing the room");
+                        + "Slick renderer throw (GameLogic.drawGame NPE) and ends the process. " + hint);
     }
 
     private String show(BattleRoomSnapshot room, List<String> arguments) {
@@ -397,10 +612,14 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
 
     /** Up to five enabled maps whose display name/file name is close to {@code requested}. */
     private java.util.List<MapEntry> fuzzyMapCandidates(String requested) {
+        return fuzzyMapCandidates(battleRoomController.enabledMaps(), requested);
+    }
+
+    private static java.util.List<MapEntry> fuzzyMapCandidates(List<MapEntry> maps, String requested) {
         String needle = normalizeMapName(requested);
         java.util.List<MapEntry> matches = new java.util.ArrayList<>();
         java.util.Map<MapEntry, Integer> scores = new java.util.HashMap<>();
-        for (MapEntry map : battleRoomController.enabledMaps()) {
+        for (MapEntry map : maps) {
             String display = normalizeMapName(map.getDisplayName());
             String file = normalizeMapName(map.getFileName());
             String asset = normalizeMapName(map.getMapAssetPath());

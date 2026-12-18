@@ -59,7 +59,7 @@ class AppSession internal constructor(
     val navigator: ScreenNavigator,
     private val uiController: AppUiController,
     private val gameSession: GameSession,
-    private val cliBattleRoomCommand: (RwxCliCommands.Command, List<String>) -> String,
+    private val cliBattleRoomCommands: RwxLocalBattleRoomCommands,
     private val cliSessionCommands: RwxSessionCommands,
     private val onQuit: () -> Unit,
     private val onBack: () -> Unit,
@@ -144,7 +144,9 @@ class AppSession internal constructor(
             }
             command.domain() == RwxCliCommands.Domain.LOCAL_GAME ->
                 CompletableFuture.supplyAsync { cliLocalGameCommands.execute(command, arguments) }
-            else -> uiController.runAtomic { cliBattleRoomCommand(command, arguments) }
+            command == RwxCliCommands.Command.MISSION_START ->
+                uiController.runAtomic { cliBattleRoomCommands.startMission(arguments) }.thenCompose { it }
+            else -> uiController.runAtomic { cliBattleRoomCommands.execute(command, arguments) }
         }
 }
 
@@ -184,6 +186,8 @@ fun installApp(
     lateinit var p2pPreparation: P2PJoinPreparationController
 
     var lastExternalGameFrame: GameFrame? = null
+    /** `--sandbox-map=` is deferred until the main menu is on screen: a battle room needs a started session. */
+    val startupSandboxMapPath = options.sandboxMapPath
     val startupTargetScreen = if (options.initialScreen == AppScreen.Loading) {
         AppScreen.MainMenu
     } else {
@@ -344,6 +348,8 @@ fun installApp(
 
     gameSession.setInGameMenuCallbacks(object : InGameMenuCallbacks {
         override fun requestSettings() {
+            // CUA 评测只看战场：设置入口关闭，避免 Agent 用设置界面绕过对局。
+            if (com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaMode.blockSettings()) return
             inGameDialogController.requestInGameOverlay { CoreUiEventQueue.requestInGameSettings() }
         }
 
@@ -455,6 +461,8 @@ fun installApp(
         refreshMainMenu = ::refreshMainMenu,
         autoStartSinglePlayerFromUi = options.autoStartSinglePlayerFromUi,
         autoStartBattleRoom = options.autoStartBattleRoom,
+        startupSandboxMapPath = startupSandboxMapPath,
+        navigateTo = { screen -> navigator.navigateTo(screen) },
     )
     navigator = ScreenNavigator(
         initialScreen = AppScreen.Loading,
@@ -502,17 +510,31 @@ fun installApp(
         refreshInGameOverlay = { screenPresenter.updateInGameOverlay(it, navigator.current, lastExternalGameFrame) },
     )
     var frameLoop: OwnedFrameLoop? = null
+    // `rwx-mission-start` 用它俩：列战役/挑战图，并按“选关 → 开局”的单人路径开图（不建房间）。
+    val missionMapsProvider: () -> List<io.github.rwx.ui.model.MapEntry> = { battleRoomController.missionMaps() }
+    val startMissionMap: (io.github.rwx.ui.model.MapEntry) -> CompletableFuture<Unit> = { map ->
+        // 和“选关 → 开局”同一条单人路径：没有房间配置，地图自己的队伍/资金/雾照旧生效。
+        battleRoomController.preselectStandaloneMap(map)
+        gameLaunchController.enterRwGame(startNew = true)
+        pendingStartController.awaitLoad()
+    }
     val session = AppSession(
         navigator = navigator,
         uiController = uiController,
         gameSession = gameSession,
-        cliBattleRoomCommand = RwxLocalBattleRoomCommands(
+        cliBattleRoomCommands = RwxLocalBattleRoomCommands(
             gameSession,
             battleRoomController,
             battleRoomLaunchController,
             navigator,
-        )::execute,
-        cliSessionCommands = RwxSessionCommands(gameSession, battleRoomController, battleRoomLaunchController, navigator, sessionActions::quitApp),
+            missionMapsProvider,
+            { pendingStartController.isPending },
+            startMissionMap,
+        ),
+        cliSessionCommands = RwxSessionCommands(
+            gameSession, battleRoomController, battleRoomLaunchController, navigator,
+            sessionActions::quitApp,
+        ),
         onClose = {
             p2pPreparation.close()
             frameLoop?.close()
@@ -623,6 +645,21 @@ fun installApp(
             ),
             startNew = true,
         )
+    }
+    com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.installLobbyEntry { mapPath ->
+        // The lobby request arrives on a CLI socket thread; the launch controller belongs to the
+        // UI owner, so the map transition must be queued there before the CLI replies.
+        try {
+            uiController.runAtomic {
+                gameLaunchController.enterMicro(mapPath)
+                ""
+            }.get(60, java.util.concurrent.TimeUnit.SECONDS)
+        } catch (error: java.util.concurrent.ExecutionException) {
+            throw error.cause as? RuntimeException
+                ?: IllegalStateException("micro case launch failed", error.cause)
+        } catch (error: java.util.concurrent.TimeoutException) {
+            throw IllegalStateException("timed out entering the micro case", error)
+        }
     }
     com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.mapPath()?.let { gameLaunchController.enterMicro(it) }
     uiController.refresh(force = true)

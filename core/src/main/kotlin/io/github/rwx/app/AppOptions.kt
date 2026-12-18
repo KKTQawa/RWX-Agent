@@ -2,6 +2,7 @@ package io.github.rwx.app
 
 import com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxCliTool
 import com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxTier
+import com.corrodinggames.rts.gameFramework.mission.RwxWinCondition
 import io.github.rwx.ui.*
 import io.github.rwx.ui.model.LevelSelectMode
 import io.github.rwx.ui.model.SettingsPage
@@ -21,6 +22,11 @@ data class AppOptions(
     val noSteam: Boolean = false,
     val backendId: String? = null,
     val autoReplay: String? = null,
+    /**
+     * `--sandbox-map=<path>`: open the sandbox battle room with this map file already selected, so a map that
+     * lives outside the usual map directories can be inspected or played without copying it in.
+     */
+    val sandboxMapPath: String? = null,
     val rwxCliEnabled: Boolean = false,
     val evaluate: Boolean = false,
     val dataDir: String? = null,
@@ -28,6 +34,10 @@ data class AppOptions(
     val evaluateCase: String? = null,
     val caseArgs: String? = null,
     val microConfig: String? = null,
+    /** `--cua=<json>`：CUA 窗口配置（`{"window": {"width": …, "height": …}}`），钉住客户区尺寸与位置。 */
+    val cuaConfig: String? = null,
+    /** Start a micro process at its command-only lobby; the Agent explicitly enters the prepared case. */
+    val microLobby: Boolean = false,
     val window: Boolean = false,
     /** Game-time calibration: `realtime` (default), `slow[:0.5]`, or a bare multiplier. */
     val speedProfile: String? = null,
@@ -35,10 +45,26 @@ data class AppOptions(
     val alertDelivery: String? = null,
     /** Evaluation tier (1 easy / 2 default / 3 hard); null keeps the default or `-Drwx.tier`. */
     val tier: Int? = null,
+    /**
+     * `--win-condition=commandCenter`: end a skirmish match when a team loses every command center,
+     * instead of the map's own rule. Null keeps the map default (or `-Drwx.winCondition`).
+     */
+    val winCondition: String? = null,
     /** Batch headless input: map to load directly, instead of a room, replay or server. */
     val headlessMapPath: String? = null,
     /** Batch headless stop condition: run this many frames and exit. */
     val headlessTickLimit: Int? = null,
+    /**
+     * `--rollout-config=<json>`: one configured AI-vs-AI training rollout, run as fast as the CPU
+     * allows, then exit. The file names the map, both AI definitions, the room rules and the limits;
+     * see `agent-operation/tools_developer/RWX_RL_ROLLOUT.md`. Non-null replaces every other mode.
+     */
+    val rolloutConfig: String? = null,
+    /**
+     * `--replay-check=<file.replay>`: play a recorded replay back at maximum speed and report the
+     * engine's checksum mismatches (`<file>.check.json`). Exit 0 means a clean recording.
+     */
+    val replayCheck: String? = null,
 ) {
     /**
      * `--headless` and `--render-backend=headless` are the same thing: the flag only pins the
@@ -64,10 +90,16 @@ data class AppOptions(
         com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxSpeedProfile.install(
             com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxSpeedProfile.parse(speedProfile),
         )
+        // Win condition is a run-level rule too: the map loads once, so install it before any room exists.
+        RwxWinCondition.install(winCondition ?: System.getProperty(RwxWinCondition.PROPERTY))
         alertDelivery?.let { level ->
             System.setProperty(
                 com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxDelivery.SWITCH_PROPERTY, level,
             )
+        }
+        if (microLobby) {
+            com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.configureLobby(evaluateCase, caseArgs, microConfig)
+            return
         }
         if (evaluateCase != null || microConfig != null) {
             com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.configure(evaluateCase, caseArgs, microConfig)
@@ -93,16 +125,27 @@ data class AppOptions(
         private const val JOIN_SERVER_PREFIX = "--join-server="
         private const val BACKEND_PREFIX = "--render-backend="
         private const val AUTO_REPLAY_PREFIX = "--auto-replay="
+        private const val SANDBOX_MAP_ARG = "--sandbox-map"
+        private const val SANDBOX_MAP_PREFIX = "--sandbox-map="
         private const val RWX_CLI_ARG = "--rwx-cli"
         private const val EVALUATE_ARG = "--evaluate"
+        private const val CUA_ARG = "--cua"
+        private const val CUA_PREFIX = "--cua="
+        private const val MICRO_LOBBY_ARG = "--micro-lobby"
         private const val WINDOW_ARG = "--window"
         private const val SPEED_PROFILE_PREFIX = "--speed-profile="
         private const val TIER_ARG = "--tier"
         private const val TIER_PREFIX = "--tier="
+        private const val WIN_CONDITION_ARG = "--win-condition"
+        private const val WIN_CONDITION_PREFIX = "--win-condition="
         private const val ALERT_DELIVERY_PREFIX = "--alert-delivery="
         private const val EVALUATE_DIR_PROPERTY = "rwx.evaluate.dir"
         private const val EVALUATE_EVIDENCE_DIR = "evaluate/output/events-live"
         private const val HEADLESS_ARG = "--headless"
+        private const val ROLLOUT_CONFIG_ARG = "--rollout-config"
+        private const val ROLLOUT_CONFIG_PREFIX = "--rollout-config="
+        private const val REPLAY_CHECK_ARG = "--replay-check"
+        private const val REPLAY_CHECK_PREFIX = "--replay-check="
         private const val MAP_PREFIX = "--map="
         private const val TICKS_PREFIX = "--ticks="
 
@@ -154,6 +197,7 @@ data class AppOptions(
             var noSteam = false
             var rendererId: String? = null
             var autoReplay: String? = null
+            var sandboxMapPath: String? = null
             var rwxCliEnabled = false
             var evaluate = false
             var headless = false
@@ -164,10 +208,15 @@ data class AppOptions(
             var evaluateCase: String? = null
             var caseArgs: String? = null
             var microConfig: String? = null
+            var cuaConfig: String? = null
+            var microLobby = false
             var window = false
             var speedProfile: String? = null
             var alertDelivery: String? = null
             var tier: Int? = null
+            var winCondition: String? = null
+            var rolloutConfig: String? = null
+            var replayCheck: String? = null
 
             var index = 0
             fun nextValue(name: String): String {
@@ -227,6 +276,11 @@ data class AppOptions(
                         }
                     }
 
+                    arg == SANDBOX_MAP_ARG -> sandboxMapPath = nextValue(arg).trim().also(::requireSandboxMap)
+                    arg.startsWith(SANDBOX_MAP_PREFIX) -> {
+                        sandboxMapPath = arg.removePrefix(SANDBOX_MAP_PREFIX).trim().also(::requireSandboxMap)
+                    }
+
                     arg == RWX_CLI_ARG -> rwxCliEnabled = true
                     arg == EVALUATE_ARG -> {
                         evaluate = true
@@ -245,16 +299,30 @@ data class AppOptions(
                     }
                     arg == TIER_ARG -> tier = RwxTier.parse(nextValue(arg)).level
                     arg.startsWith(TIER_PREFIX) -> tier = RwxTier.parse(arg.substringAfter('=')).level
+                    arg == WIN_CONDITION_ARG -> winCondition = RwxWinCondition.parse(nextValue(arg))
+                    arg.startsWith(WIN_CONDITION_PREFIX) ->
+                        winCondition = RwxWinCondition.parse(arg.substringAfter('='))
                     arg == "--case-args" -> caseArgs = nextValue(arg)
                     arg.startsWith("--case-args=") -> caseArgs = arg.substringAfter('=')
+                    arg == CUA_ARG -> cuaConfig = nextValue(arg)
+                    arg.startsWith(CUA_PREFIX) -> cuaConfig =
+                        arg.substringAfter('=').also { require(it.isNotBlank()) { "--cua needs a config file" } }
                     arg == "--micro-config" -> microConfig = nextValue(arg)
                     arg.startsWith("--micro-config=") -> microConfig = arg.substringAfter('=').also { require(it.isNotBlank()) }
+                    arg == MICRO_LOBBY_ARG -> microLobby = true
                     arg == WINDOW_ARG -> window = true
                     arg.startsWith(SPEED_PROFILE_PREFIX) -> speedProfile =
                         arg.substringAfter('=').also { require(it.isNotBlank()) { "Speed profile must not be empty" } }
 
                     arg.startsWith(ALERT_DELIVERY_PREFIX) -> alertDelivery =
                         arg.substringAfter('=').also { require(it.isNotBlank()) { "Alert delivery must not be empty" } }
+
+                    arg == REPLAY_CHECK_ARG -> replayCheck = nextValue(arg)
+                    arg.startsWith(REPLAY_CHECK_PREFIX) -> replayCheck =
+                        arg.substringAfter('=').also { require(it.isNotBlank()) { "--replay-check needs a file path" } }
+                    arg == ROLLOUT_CONFIG_ARG -> rolloutConfig = nextValue(arg)
+                    arg.startsWith(ROLLOUT_CONFIG_PREFIX) -> rolloutConfig =
+                        arg.substringAfter('=').also { require(it.isNotBlank()) { "--rollout-config needs a file path" } }
 
                     arg.startsWith("--data-dir=") -> dataDir = arg.substringAfter('=').also { require(it.isNotBlank()) }
                     arg.startsWith("--cli-port-file=") -> cliPortFile = arg.substringAfter('=').also { require(it.isNotBlank()) }
@@ -263,7 +331,17 @@ data class AppOptions(
                 }
             }
             require(caseArgs == null || evaluateCase != null || microConfig != null) { "--case-args requires a micro case" }
+            require(!microLobby || evaluateCase != null || microConfig != null) { "--micro-lobby requires a micro case" }
             require(!(window && headless)) { "--window and --headless are mutually exclusive" }
+            require(cuaConfig == null || !headless) { "--cua needs the GUI; --headless cannot be clicked" }
+            require(cuaConfig == null || listOfNotNull(autoReplay, joinServer, evaluateCase, microConfig).isEmpty()) {
+                "--cua cannot be combined with a replay, server or micro case"
+            }
+            // The sandbox lobby is a GUI flow: it needs the battle-room scene, which headless mode skips.
+            require(sandboxMapPath == null || !headless) { "--sandbox-map needs the GUI; --headless has no lobby" }
+            require(sandboxMapPath == null || listOfNotNull(autoReplay, joinServer, evaluateCase, microConfig).isEmpty()) {
+                "--sandbox-map cannot be combined with a replay, server or micro case"
+            }
             // Validate both calibration knobs here so a typo fails at launch, not mid-match.
             speedProfile?.let { com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxSpeedProfile.parse(it) }
             alertDelivery?.let { level ->
@@ -304,24 +382,36 @@ data class AppOptions(
                 noSteam = noSteam,
                 backendId = rendererId,
                 autoReplay = autoReplay,
-                rwxCliEnabled = rwxCliEnabled || evaluate || headless || microConfig != null,
+                sandboxMapPath = sandboxMapPath,
+                rwxCliEnabled = rwxCliEnabled || evaluate || headless || microConfig != null || microLobby || cuaConfig != null,
                 evaluate = evaluate,
                 dataDir = dataDir,
                 cliPortFile = cliPortFile,
                 evaluateCase = evaluateCase,
                 caseArgs = caseArgs,
                 microConfig = microConfig,
+                cuaConfig = cuaConfig,
+                microLobby = microLobby,
                 window = window,
                 speedProfile = speedProfile,
                 alertDelivery = alertDelivery,
                 tier = tier,
+                winCondition = winCondition,
                 headlessMapPath = headlessMapPath,
                 headlessTickLimit = headlessTickLimit,
+                rolloutConfig = rolloutConfig,
+                replayCheck = replayCheck,
             )
         }
 
         private fun parseScreen(value: String): AppScreen = requireNotNull(screensByArgument[value]) {
             "Unsupported app screen: $value"
+        }
+
+        /** Fail at launch for an obvious typo instead of opening an empty sandbox room later. */
+        private fun requireSandboxMap(value: String) {
+            require(value.isNotEmpty()) { "--sandbox-map requires a .tmx path" }
+            require(value.endsWith(".tmx", ignoreCase = true)) { "--sandbox-map expects a .tmx file: $value" }
         }
 
         private fun parseColorScheme(value: String): ColorSchemeId {

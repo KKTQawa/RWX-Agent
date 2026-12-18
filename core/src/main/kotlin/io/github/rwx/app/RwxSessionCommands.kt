@@ -57,7 +57,8 @@ internal class RwxSessionCommands(
                 val request = policy.poll() ?: break
                 if (!session.executeSessionCommand { policy.mayExecute(request) }) continue
                 val result = runCatching {
-                    RwxLocalBattleRoomCommands(session, room, launch, navigator).execute(request.command, request.arguments)
+                    RwxLocalBattleRoomCommands(session, room, launch, navigator)
+                        .execute(request.command, request.arguments)
                 }.getOrElse { "error: ${it.message}" }
                 session.executeSessionCommand { it.networkEngine.a(result, request.connection) }
             }

@@ -967,6 +967,10 @@ public abstract class GameEngine {
         return this.networkEngine.singleplayerServer || this.networkEngine.networkGameActive || this.replayEngine.j();
     }
 
+    public boolean areNukesDisabled() {
+        return this.networkEngine != null && this.networkEngine.roomSettings.noNukes;
+    }
+
     /* JADX INFO: renamed from: P */
     public boolean isSinglePlayerGame() {
         if (this.networkEngine == null || this.networkEngine.singleplayerServer) {

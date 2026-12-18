@@ -1,61 +1,114 @@
-"""Validate deployable site paths, recording integrity and GitHub size limits."""
+"""Validate the public website and optionally build its GitHub Pages directory."""
 
+import argparse
 import hashlib
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+from shutil import copy2
 from urllib.parse import unquote, urlsplit
 
+
 WEB = Path(__file__).resolve().parents[1]
+PAGES = ("index.html", "results.html", "optimization.html")
+OPTIMIZATION_VIDEO = "resource/matches/iron-bucket-counterattack.mp4"
+SCORING_FILES = {"results.json", "scoring.json", "micro-results.json", "match-ids.json"}
 
 
 class Page(HTMLParser):
-    def __init__(self):
+    def __init__(self, path):
         super().__init__()
-        self.ids = []
-        self.links = []
+        self.path = path
+        self.ids = set()
+        self.links = set()
+        self.players = {}
+        self.feed(path.read_text(encoding="utf-8"))
 
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if 'id' in attrs:
-            self.ids.append(attrs['id'])
-        for name in ('src', 'href', 'poster'):
+    def handle_starttag(self, tag, attributes):
+        attrs = dict(attributes)
+        if "id" in attrs:
+            assert attrs["id"] not in self.ids, f"{self.path.name}: duplicate ID {attrs['id']}"
+            self.ids.add(attrs["id"])
+        for name in ("src", "href", "poster"):
             if attrs.get(name):
-                self.links.append(attrs[name])
+                self.links.add(attrs[name])
+        if tag == "video":
+            assert "controls" in attrs and attrs.get("preload") == "none", self.path.name
+            assert attrs.get("src") and attrs.get("poster"), self.path.name
+            source = self.path_for(attrs["src"])
+            assert source not in self.players, f"{self.path.name}: duplicate video {source}"
+            self.players[source] = self.path_for(attrs["poster"])
+
+    def path_for(self, url):
+        path = unquote(urlsplit(url).path)
+        return (self.path.parent / path).resolve() if path else self.path
 
 
-if __name__ == '__main__':
-    page = Page()
-    html = (WEB / 'index.html').read_text(encoding='utf-8')
-    page.feed(html)
-    assert len(page.ids) == len(set(page.ids)), 'Duplicate page IDs'
-    for link in page.links:
-        parsed = urlsplit(link)
-        if parsed.scheme or parsed.netloc:
-            continue
-        if parsed.path:
-            target = (WEB / unquote(parsed.path)).resolve()
-            assert target.is_relative_to(WEB), 'A site asset escapes web/: ' + link
-            assert target.is_file(), 'Missing site asset: ' + link
-        elif parsed.fragment:
-            assert parsed.fragment in page.ids, 'Missing page anchor: ' + link
-    assert '<title>RWX-Agent：让智能体参与经典RTS游戏Rusted Warfare</title>' in html
-    assert 'https://github.com/nine-T-nine/RWX-Agent' in html
-    assert 'https://github.com/yomi2539/RWX' in html
-    assert '并定期同步上游源码' in html
-    recordings = json.loads((WEB / 'resource/matches.json').read_text(encoding='utf-8'))
-    assert len(recordings) == 3
-    assert len({item['id'] for item in recordings}) == 3
-    for item in recordings:
-        video = WEB / item['video']
-        assert video.stat().st_size == item['bytes'], 'Video size mismatch: ' + item['id']
-        assert video.stat().st_size < 100 * 1024 * 1024, 'Video exceeds GitHub limit'
-        assert hashlib.sha256(video.read_bytes()).hexdigest() == item['sha256'], 'Video checksum mismatch: ' + item['id']
-        assert (WEB / item['poster']).is_file()
-        assert item['video'] in html, 'Missing no-JavaScript video link: ' + item['id']
-    deployed = [WEB / name for name in ('index.html', 'styles.css', 'app.js', 'favicon.svg', '.nojekyll', 'resource/matches.json')]
-    for folder in ('matches', 'posters'):
-        deployed.extend(p for p in (WEB / 'resource' / folder).rglob('*') if p.is_file())
-    total = sum(path.stat().st_size for path in deployed)
-    assert total < 1_000_000_000, 'Site exceeds GitHub Pages size limit'
-    print(f'PASS: {len(recordings)} recordings, {len(deployed)} deployable files, {total / 1024 / 1024:.1f} MiB; local links and video checksums valid.')
+def collect_assets(pages):
+    assets = {WEB / ".nojekyll", *pages}
+    assert (WEB / ".nojekyll").is_file()
+    for page in pages.values():
+        for link in page.links:
+            parsed = urlsplit(link)
+            if parsed.scheme or parsed.netloc:
+                continue
+            target = page.path_for(link)
+            assert target.is_relative_to(WEB), f"{page.path.name}: link escapes web/: {link}"
+            assert target.is_file(), f"{page.path.name}: missing {link}"
+            if target.suffix == ".html":
+                assert target in pages, f"{page.path.name}: unlisted page {link}"
+            if parsed.fragment:
+                assert target in pages and unquote(parsed.fragment) in pages[target].ids, (
+                    f"{page.path.name}: missing anchor {link}"
+                )
+            assets.add(target)
+    return assets
+
+
+def check_recordings(pages):
+    library = pages[WEB / "results.html"]
+    matches = json.loads((WEB / "resource/matches.json").read_text(encoding="utf-8"))
+    micro = json.loads((WEB / "resource/micro-results.json").read_text(encoding="utf-8"))
+    expected = {WEB / match["video"]: WEB / match["poster"] for match in matches}
+    expected.update({WEB / case["video"]: WEB / case["image"] for case in micro["cases"]})
+    assert library.players == expected, "The video library must provide every original recording and poster"
+
+    for match in matches:
+        video = WEB / match["video"]
+        assert video.stat().st_size == match["bytes"], f"Wrong video size: {video.name}"
+        with video.open("rb") as stream:
+            assert hashlib.file_digest(stream, "sha256").hexdigest() == match["sha256"], (
+                f"Wrong video checksum: {video.name}"
+            )
+
+    optimization = pages[WEB / "optimization.html"]
+    assert WEB / OPTIMIZATION_VIDEO in optimization.players, "Missing Hard-up recording"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", type=Path, help="Copy the validated site into a new directory")
+    args = parser.parse_args()
+
+    pages = {WEB / name: Page(WEB / name) for name in PAGES}
+    assets = collect_assets(pages)
+    assert not {asset.name for asset in assets} & SCORING_FILES, "Scoring data must stay out of the public site"
+    check_recordings(pages)
+    for asset in assets:
+        assert asset.stat().st_size < 100 * 1024 * 1024, f"File exceeds GitHub limit: {asset.name}"
+    size = sum(asset.stat().st_size for asset in assets)
+    assert size < 1_000_000_000, "Site exceeds GitHub Pages size limit"
+
+    if args.stage is not None:
+        args.stage.mkdir(parents=True, exist_ok=False)
+        for asset in sorted(assets):
+            target = args.stage / asset.relative_to(WEB)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copy2(asset, target)
+
+    videos = sum(asset.suffix == ".mp4" for asset in assets)
+    print(f"PASS: {len(pages)} pages, {videos} videos, {len(assets)} public files, {size / 2**20:.1f} MiB.")
+
+
+if __name__ == "__main__":
+    main()

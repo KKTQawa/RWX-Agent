@@ -1,0 +1,8 @@
+# Overlay for the CASE evaluation runs. Mirrors the identity the DSH instance on :3031
+# runs with, so a headless CASE run is the same participant as a full-match DSH run:
+# commandcode · deepseek/deepseek-v4.1-flash · high.
+- id: agent-default-model
+  config:
+    provider: commandcode
+    model: deepseek/deepseek-v4.1-flash
+    reasoningEffort: high

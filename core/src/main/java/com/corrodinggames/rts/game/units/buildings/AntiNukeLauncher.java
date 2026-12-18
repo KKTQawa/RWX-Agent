@@ -117,6 +117,12 @@ public class AntiNukeLauncher extends FactoryWithQueue {
 
     /* JADX INFO: renamed from: k */
     static AbstractUnitAction buildAntiNukeAction = new PopupQueueAction(144) { // from class: com.corrodinggames.rts.game.units.d.c.2
+        @Override
+        public boolean isNotAvailable(BaseUnit baseUnit) {
+            return com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.blocksLauncherActions(GameEngine.getInstance())
+                    || super.isNotAvailable(baseUnit);
+        }
+
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
         /* JADX INFO: renamed from: g */
         public boolean isHighPriority() {

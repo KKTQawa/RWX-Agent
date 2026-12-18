@@ -5,6 +5,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import socket
 import sys
@@ -13,11 +14,34 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PORT_FILE = ROOT / "agent-operation" / "tmp" / "port"
 
 
-def request(port, arguments, timeout=60):
+SESSION_PATTERN = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
+
+
+def valid_session(value):
+    return value is None or bool(SESSION_PATTERN.fullmatch(value))
+
+
+def is_chain(line):
+    """True when the line chains commands with `&&` / `&&&`.
+
+    The tab transport below carries exactly one command by construction, so a chained line must go
+    out as raw text — the server parses quotes and operators itself. Without this the second
+    command is sent as *arguments* of the first one, which most commands ignore (or reject as
+    `Unexpected argument`), and the chain silently never runs.
+    """
+    return "&&" in line
+
+
+def request(port, arguments, timeout=60, session=None):
+    raw = arguments[0] if len(arguments) == 1 else None
     with socket.create_connection(("127.0.0.1", port), timeout=min(timeout, 3)) as connection:
         connection.settimeout(timeout)
-        encoded = ",".join(base64.b64encode(arg.encode("utf-8")).decode("ascii") for arg in arguments[1:])
-        connection.sendall((arguments[0] + "\t" + encoded + "\n").encode("utf-8"))
+        if raw is not None and is_chain(raw):
+            connection.sendall((raw + "\n").encode("utf-8"))
+        else:
+            arguments = [*arguments, "--session", session] if session else arguments
+            encoded = ",".join(base64.b64encode(arg.encode("utf-8")).decode("ascii") for arg in arguments[1:])
+            connection.sendall((arguments[0] + "\t" + encoded + "\n").encode("utf-8"))
         connection.shutdown(socket.SHUT_WR)
         chunks = []
         while True:
@@ -66,7 +90,18 @@ def discover(explicit_port=None, port_file=None):
     raise ValueError(f"No live RWX CLI; start with --rwx-cli or --headless (stale file ignored: {primary})")
 
 
-def framed(port, lines, timeout, stdio=False):
+def print_frame(output):
+    response = {"error": output.startswith("error:"), "reply": output}
+    payload = output.split("\n\n<rwx-alerts", 1)[0]
+    if payload.lstrip().startswith(("{", "[")):
+        try:
+            response["data"] = json.loads(payload)
+        except json.JSONDecodeError:
+            pass
+    print(json.dumps(response, ensure_ascii=False), flush=True)
+
+
+def framed(port, lines, timeout, stdio=False, session=None):
     """One persistent TCP connection; no shared request/response mailbox."""
     with socket.create_connection(("127.0.0.1", port), timeout=3) as connection:
         connection.settimeout(timeout)
@@ -90,16 +125,30 @@ def framed(port, lines, timeout, stdio=False):
         connection.sendall(b"!!framed\n")
         if reply() != "ready":
             raise ValueError("Unexpected CLI handshake")
-        if stdio:
+        if session:
+            connection.sendall(("!!session " + session + "\n").encode("utf-8"))
+            if reply() != "ready":
+                raise ValueError("CLI rejected session")
+        if stdio and lines is sys.stdin:
             print("ready", file=sys.stderr, flush=True)
         failed = False
         for line in lines:
+            if is_chain(line):
+                # Raw text: the server owns chain parsing (and reports what it skipped).
+                connection.sendall((line.rstrip("\n") + "\n").encode("utf-8"))
+                output = reply()
+                if stdio:
+                    print_frame(output)
+                else:
+                    print(output, flush=True)
+                failed |= output.startswith("error:")
+                continue
             try:
                 args = shlex.split(line)
             except ValueError as error:
                 if not stdio:
                     raise
-                print(json.dumps({"error": True, "reply": f"error: {error}"}, ensure_ascii=False), flush=True)
+                print_frame(f"error: {error}")
                 failed = True
                 continue
             if not args or args[0].startswith("#"):
@@ -108,7 +157,7 @@ def framed(port, lines, timeout, stdio=False):
             connection.sendall((args[0] + "\t" + encoded + "\n").encode())
             output = reply()
             if stdio:
-                print(json.dumps({"error": output.startswith("error:"), "reply": output}, ensure_ascii=False), flush=True)
+                print_frame(output)
             else:
                 print(output, flush=True)
             failed |= output.startswith("error:")
@@ -119,23 +168,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int)
     parser.add_argument("--port-file")
-    parser.add_argument("--timeout", type=float, default=60)
+    parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--line")
     parser.add_argument("--batch-file")
     parser.add_argument("--interactive", action="store_true")
-    parser.add_argument("--stdio", action="store_true", help="persistent line input, JSONL replies on stdout")
+    parser.add_argument("--stdio", action="store_true",
+                        help="JSONL replies for stdin, --line or --batch-file on one connection")
+    parser.add_argument("--session", help="logical alert-delivery cursor (1-64: A-Z a-z 0-9 - _ . :)")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     opts = parser.parse_args()
     try:
+        if not valid_session(opts.session):
+            parser.error("--session must be 1-64 characters of A-Z a-z 0-9 - _ . :")
         port = discover(opts.port, opts.port_file)
         if opts.list:
             print(f"CLI port: {port} (loopback)")
             return 0
         if opts.batch_file:
-            return framed(port, Path(opts.batch_file).read_text(encoding="utf-8-sig").splitlines(), opts.timeout)
+            return framed(port, Path(opts.batch_file).read_text(encoding="utf-8-sig").splitlines(), opts.timeout,
+                          stdio=opts.stdio, session=opts.session)
         if opts.stdio:
-            return framed(port, sys.stdin, opts.timeout, stdio=True)
+            return framed(port, [opts.line] if opts.line is not None else sys.stdin, opts.timeout,
+                          stdio=True, session=opts.session)
         if opts.interactive:
             def lines():
                 while True:
@@ -146,11 +201,16 @@ def main():
                     if line in ("exit", "quit", ":q"):
                         return
                     yield line
-            return framed(port, lines(), opts.timeout)
-        arguments = shlex.split(opts.line) if opts.line else opts.command
+            return framed(port, lines(), opts.timeout, session=opts.session)
+        if opts.line is not None and is_chain(opts.line):
+            # Keep the raw text: splitting it would turn the chain into arguments of its first
+            # command and drop every command after a successful one.
+            arguments = [opts.line]
+        else:
+            arguments = shlex.split(opts.line) if opts.line else opts.command
         if not arguments:
             parser.error("supply a command, --batch-file, --line, --interactive or --stdio")
-        output = request(port, arguments, opts.timeout)
+        output = request(port, arguments, opts.timeout, session=opts.session)
         print(output)
         return 4 if output.startswith("error:") else 0
     except (OSError, ValueError, EOFError) as error:

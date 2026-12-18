@@ -18,7 +18,7 @@ public final class MicroCommands {
         if(command==Command.MICRO_STATE){options(args,Set.of(),Set.of("--json"));return state(args.contains("--json"));}
         if(command==Command.MICRO_UNITS)return units(args);
         if(command==Command.MICRO_UNIT){options(args,Set.of("--id"),Set.of("--json"));long id=resolve(required(args,"--id"));delegate.microUnit(id);return unitOutput(List.of(row(id)),args.contains("--json"));}
-        if(command==Command.MICRO_BEGIN){options(args,Set.of(),Set.of());return run.advance(true,true);}
+        if(command==Command.MICRO_BEGIN||command==Command.TRANSPORT_BEGIN){options(args,Set.of(),Set.of());return run.advance(true,true);}
         if(command==Command.MICRO_NEXT){options(args,Set.of(),Set.of("--quiet"));return run.advance(false,args.contains("--quiet"));}
         if(command==Command.MICRO_BATCH)return batch(args);
         MicroCommandProfile.Entry entry=MicroCommandProfile.entry(command);

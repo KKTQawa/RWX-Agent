@@ -1,0 +1,709 @@
+{
+  "generatedAt": null,
+  "cases": [
+    {
+      "label": "CASE 01",
+      "title": "遭遇战与撤离",
+      "description": "3v3 近战遭遇：在受损与火力压力中撤离，观察初始响应、集体空窗与单位损失。",
+      "image": "./resource/cases/case1.webp",
+      "video": "./resource/CASE1-human.mp4",
+      "imageAlt": "CASE1 真实游戏窗口截图：程序生成草地上分布着水域与悬崖",
+      "imageCaption": "真实游戏窗口截图 · 遭遇战与撤离开局画面",
+      "environment": "80–120 格程序生成草地或 111×111 固定环湖图。玩家控制 3 台机枪机甲，对抗 2–5 台猛犸坦克；水域与悬崖造成机动差异，目标是在 600 s 内歼灭敌军。",
+      "case": "CASE1-duel",
+      "displayMode": "score",
+      "task": "1_2_2",
+      "seed": 1331,
+      "scoreVersion": "case1-score-v1",
+      "items": [
+        {
+          "id": "irrelevant",
+          "name": "卡死 / 无关行为",
+          "cap": 30,
+          "formula": "7.5×违规 + 4.5×失败行动 + 1.8×无效果动作，合计封顶",
+          "description": "惩罚越权请求、失败或重复指令，以及没有可作用目标的动作。"
+        },
+        {
+          "id": "mech_damage",
+          "name": "机枪机甲承受伤害",
+          "cap": 60,
+          "formula": "K×25 + A₁/B₁×15 + A₂/B₂×20；K=阵亡占比，A/B=受损与原始池",
+          "description": "阵亡单独重罚，存活机甲的生命与护盾损耗按比例计入。"
+        },
+        {
+          "id": "collective_idle",
+          "name": "集体空闲",
+          "cap": 40,
+          "formula": "Σ 25×((clamp(L,5,35)−5)/30)^1.3；L≥5s 的窗口逐段累加",
+          "description": "所有存活机甲同时 idle，且没有及时开火的窗口。"
+        }
+      ],
+      "records": [
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "casualties": {
+            "selfLost": 1,
+            "selfTotal": 3,
+            "enemyLost": 3,
+            "enemyTotal": 3,
+            "selfUnits": [
+              {
+                "alias": "M1",
+                "type": "mechMinigun",
+                "alive": true,
+                "hp": 249.0,
+                "maxHp": 600.0,
+                "shield": 471.5,
+                "maxShield": 800.0,
+                "damage": 679.5,
+                "damageRatio": 0.4854
+              },
+              {
+                "alias": "M2",
+                "type": "mechMinigun",
+                "alive": false,
+                "hp": 0.0,
+                "maxHp": 600.0,
+                "shield": 60.2,
+                "maxShield": 800.0,
+                "damage": 1339.8,
+                "damageRatio": 0.957
+              },
+              {
+                "alias": "M3",
+                "type": "mechMinigun",
+                "alive": true,
+                "hp": 15.0,
+                "maxHp": 600.0,
+                "shield": 249.5,
+                "maxShield": 800.0,
+                "damage": 1135.5,
+                "damageRatio": 0.8111
+              }
+            ],
+            "selfDamage": 3154.8,
+            "selfCapacity": 4200.0,
+            "selfDamageRatio": 0.7511
+          },
+          "score": 63.7,
+          "note": "胜利",
+          "seconds": 50.32,
+          "run": "CASE1-duel 1_2_2 realtime · 20261203 08-53 · baseline · s1331",
+          "task": "1_2_2",
+          "seed": 1331,
+          "scoreVersion": "case1-score-v1",
+          "source": "evaluate/output/micro/CASE1-duel",
+          "items": {
+            "irrelevant": {
+              "raw": 0.0,
+              "cap": 30,
+              "points": 0.0
+            },
+            "mech_damage": {
+              "raw": 36.3,
+              "cap": 60,
+              "points": 36.3
+            },
+            "collective_idle": {
+              "raw": 0.0,
+              "cap": 40,
+              "points": 0.0
+            }
+          }
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "DSH · 外部材料",
+          "casualties": {
+            "selfLost": 3,
+            "selfTotal": 3,
+            "enemyLost": 0,
+            "enemyTotal": 3,
+            "selfUnits": [],
+            "selfDamage": 4140.0,
+            "selfCapacity": 4200.0,
+            "selfDamageRatio": 0.9857
+          },
+          "score": 30.8,
+          "note": "失败",
+          "seconds": 67.04,
+          "run": "CASE1-duel_1_2_2_realtime_s1331_20261112-224151",
+          "task": "1_2_2",
+          "scoreVersion": "case1-score-v1",
+          "source": "evaluate/output/micro/_review-20261112-dsh-four-cases.md",
+          "items": {
+            "irrelevant": {
+              "raw": 0.0,
+              "cap": 30,
+              "points": 0.0
+            },
+            "mech_damage": {
+              "raw": 59.5,
+              "cap": 60,
+              "points": 59.5
+            },
+            "collective_idle": {
+              "raw": 9.719,
+              "cap": 40,
+              "points": 9.7
+            }
+          }
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "casualties": {
+            "selfLost": 3,
+            "selfTotal": 3,
+            "enemyLost": 1,
+            "enemyTotal": 3,
+            "selfUnits": [
+              {
+                "alias": "M1",
+                "type": "mechMinigun",
+                "alive": false,
+                "hp": 0.0,
+                "maxHp": 600.0,
+                "shield": 39.2,
+                "maxShield": 800.0,
+                "damage": 1360.8,
+                "damageRatio": 0.972
+              },
+              {
+                "alias": "M2",
+                "type": "mechMinigun",
+                "alive": false,
+                "hp": 0.0,
+                "maxHp": 600.0,
+                "shield": 71.7,
+                "maxShield": 800.0,
+                "damage": 1328.3,
+                "damageRatio": 0.9488
+              },
+              {
+                "alias": "M3",
+                "type": "mechMinigun",
+                "alive": false,
+                "hp": 0.0,
+                "maxHp": 600.0,
+                "shield": 44.6,
+                "maxShield": 800.0,
+                "damage": 1355.4,
+                "damageRatio": 0.9682
+              }
+            ],
+            "selfDamage": 4044.5,
+            "selfCapacity": 4200.0,
+            "selfDamageRatio": 0.963
+          },
+          "detail": "Pi · OpenCode",
+          "score": 27.4,
+          "note": "失败",
+          "seconds": 70.112,
+          "run": "CASE1-duel 1_2_2 realtime · 20261112 17-04 · DeepSeek V4.1 Flash - Pi · s1331_7qd8j621",
+          "task": "1_2_2",
+          "scoreVersion": "case1-score-v1",
+          "source": "evaluate/output/micro/CASE1-duel",
+          "items": {
+            "irrelevant": {
+              "raw": 0.0,
+              "cap": 30,
+              "points": 0.0
+            },
+            "mech_damage": {
+              "raw": 59.5,
+              "cap": 60,
+              "points": 59.5
+            },
+            "collective_idle": {
+              "raw": 13.099726592451935,
+              "cap": 40,
+              "points": 13.1
+            }
+          }
+        },
+        {
+          "kind": "human",
+          "kindLabel": "人类",
+          "detail": "manual",
+          "casualties": {
+            "selfLost": 0,
+            "selfTotal": 3,
+            "enemyLost": 3,
+            "enemyTotal": 3,
+            "selfUnits": [
+              {
+                "alias": "M1",
+                "type": "mechMinigun",
+                "alive": true,
+                "hp": 600.0,
+                "maxHp": 600.0,
+                "shield": 800.0,
+                "maxShield": 800.0,
+                "damage": 0.0,
+                "damageRatio": 0.0
+              },
+              {
+                "alias": "M2",
+                "type": "mechMinigun",
+                "alive": true,
+                "hp": 249.0,
+                "maxHp": 600.0,
+                "shield": 623.4,
+                "maxShield": 800.0,
+                "damage": 527.6,
+                "damageRatio": 0.3769
+              },
+              {
+                "alias": "M3",
+                "type": "mechMinigun",
+                "alive": true,
+                "hp": 600.0,
+                "maxHp": 600.0,
+                "shield": 800.0,
+                "maxShield": 800.0,
+                "damage": 0.0,
+                "damageRatio": 0.0
+              }
+            ],
+            "selfDamage": 527.6,
+            "selfCapacity": 4200.0,
+            "selfDamageRatio": 0.1256
+          },
+          "score": 93.8,
+          "note": "胜利",
+          "seconds": 98.512,
+          "run": "CASE1-duel 1_2_2 realtime · 20261112 23-11 · human · s1_s5u1acup",
+          "task": "1_2_2",
+          "scoreVersion": "case1-score-v1",
+          "source": "evaluate/output/micro/CASE1-duel",
+          "items": {
+            "irrelevant": {
+              "raw": 0.0,
+              "cap": 30,
+              "points": 0.0
+            },
+            "mech_damage": {
+              "raw": 6.175000000000001,
+              "cap": 60,
+              "points": 6.2
+            },
+            "collective_idle": {
+              "raw": 0.0,
+              "cap": 40,
+              "points": 0.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "label": "CASE 02",
+      "title": "持续生产与增援",
+      "description": "持续经营任务：生产、编队与行动是否被观察和工具调用阻塞。",
+      "image": "./resource/cases/case2.webp",
+      "video": "./resource/CASE2-脚本基线.mp4",
+      "imageAlt": "CASE2 真实游戏窗口截图：单个建造者位于分散资源池之间",
+      "imageCaption": "真实游戏窗口截图 · 持续生产与增援开局画面",
+      "environment": "55–73 格正方形草地，4–8 个资源池按泊松盘分散，唯一建造者出生在中心，初始资金 2100。没有敌人；任务是在限定时间内建造并升级提取器，把收入做到目标档次。",
+      "case": "CASE2-LTE",
+      "displayMode": "time-seed",
+      "task": "2_7_4",
+      "tasks": [
+        "2_7_4"
+      ],
+      "seed": 1331,
+      "scoreVersion": null,
+      "items": [],
+      "records": [
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "task": "2_7_4",
+          "seed": 1331,
+          "seconds": 427.664,
+          "baselineSeconds": 427.664,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE2-LTE 2_7_4 realtime · 20261113 10-01 · baseline · s1331_wf89lgdq",
+          "source": "evaluate/output/micro/CASE2-LTE",
+          "score": 90.5,
+          "scoreVersion": "case2-score-v1"
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "DSH · OpenCode",
+          "task": "2_7_4",
+          "seed": 1331,
+          "seconds": 617.456,
+          "baselineSeconds": 427.664,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE2-LTE 2_7_4 realtime · 20261114 17-31 · DeepSeek V4.1 Flash - DSH · s1331 · 01_48im612s",
+          "source": "evaluate/output/micro/CASE2-LTE",
+          "score": 21.8,
+          "scoreVersion": "case2-score-v1"
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "Pi · OpenCode",
+          "task": "2_7_4",
+          "seed": 1331,
+          "seconds": 565.344,
+          "baselineSeconds": 427.664,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE2-LTE 2_7_4 realtime · 20261114 17-59 · DeepSeek V4.1 Flash - Pi · s1331 · 01_w9m9ngi8",
+          "source": "evaluate/output/micro/CASE2-LTE",
+          "score": 30.4,
+          "scoreVersion": "case2-score-v1"
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "DSH · OpenCode",
+          "task": "2_7_4",
+          "seed": 1331,
+          "seconds": 518.688,
+          "baselineSeconds": 427.664,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE2-LTE 2_7_4 realtime · 20261114 21-23 · DeepSeek V4.1 Flash - DSH · s1331 · 02_d6vm0opr",
+          "source": "evaluate/output/micro/CASE2-LTE",
+          "score": 28.5,
+          "scoreVersion": "case2-score-v1"
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "Pi · OpenCode",
+          "task": "2_7_4",
+          "seed": 1331,
+          "seconds": 506.72,
+          "baselineSeconds": 427.664,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE2-LTE 2_7_4 realtime · 20261114 21-23 · DeepSeek V4.1 Flash - Pi · s1331 · 02_9y0co5k2",
+          "source": "evaluate/output/micro/CASE2-LTE",
+          "score": 52.8,
+          "scoreVersion": "case2-score-v1"
+        },
+        {
+          "kind": "human",
+          "kindLabel": "人类",
+          "detail": "manual",
+          "task": "2_7_4",
+          "seed": 1,
+          "seconds": 410.864,
+          "baselineSeconds": 427.664,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE2-LTE 2_7_4 realtime · 20261124 18-02 · human · s1_qccp997p",
+          "source": "evaluate/output/micro/CASE2-LTE",
+          "score": 76.1,
+          "scoreVersion": "case2-score-v1"
+        }
+      ]
+    },
+    {
+      "label": "CASE 03",
+      "title": "运输与登陆",
+      "description": "跨区域运输：把生产、载具调度、航线与落点选择放进同一个实时链路；现在只比较用时。",
+      "image": "./resource/cases/case3.webp",
+      "video": "./resource/CASE3-脚本基线.mp4",
+      "imageAlt": "CASE3 真实游戏窗口截图：岩浆中的目标岛与右下基地岛",
+      "imageCaption": "真实游戏窗口截图 · 运输与登陆开局画面",
+      "environment": "130×130 岩浆地图，左上目标岛与右下基地岛完全分离，无雾、目标岛无防空。任务 id 3_<type>_<level> 决定目标兵种与等级倍数；不再按分数和胜负评价，只记“是否超时”和用时。",
+      "case": "CASE3-Transport",
+      "displayMode": "time",
+      "task": "3_3_1",
+      "tasks": [
+        "3_1_1",
+        "3_2_1",
+        "3_3_1",
+        "3_4_1"
+      ],
+      "seed": 1331,
+      "scoreVersion": null,
+      "items": [],
+      "records": [
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "task": "3_1_1",
+          "seed": 1331,
+          "seconds": 168.096,
+          "baselineSeconds": 168.096,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport_3_1_1_realtime_s1331_20261124-201332_phdvqwjq",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": null,
+          "scoreVersion": null
+        },
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "task": "3_2_1",
+          "seed": 1331,
+          "seconds": 249.472,
+          "baselineSeconds": 249.472,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport_3_2_1_realtime_s1331_20261124-201332_jczcmp65",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": null,
+          "scoreVersion": null
+        },
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "task": "3_3_1",
+          "seed": 1331,
+          "seconds": 183.008,
+          "baselineSeconds": 183.008,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport 3_3_1 realtime · 20261125 11-39 · baseline · s1331_7zz3zqrt",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": 74.2,
+          "scoreVersion": "case3-score-v1"
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "CommandCode · OpenCode",
+          "task": "3_3_1",
+          "seed": 1331,
+          "seconds": 341.328,
+          "baselineSeconds": 183.008,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport 3_3_1 realtime · 20261125 11-03 · DeepSeek V4.1 Flash - CommandCode · s1331_yz3zb0il",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": 62.0,
+          "scoreVersion": "case3-score-v1"
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "deepseek-v4.1-flash",
+          "detail": "Pi · OpenCode",
+          "task": "3_3_1",
+          "seed": 1331,
+          "seconds": 431.008,
+          "baselineSeconds": 183.008,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport 3_3_1 realtime · 20261125 11-05 · DeepSeek V4.1 Flash - Pi · s1331_wzrhxbqf",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": 35.0,
+          "scoreVersion": "case3-score-v1"
+        },
+        {
+          "kind": "human",
+          "kindLabel": "人类",
+          "detail": "manual",
+          "task": "3_3_1",
+          "seed": 1331,
+          "seconds": 203.664,
+          "baselineSeconds": 183.008,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport 3_3_1 realtime · 20261124 23-02 · human · s1331_tu5rwofq",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": 91.1,
+          "scoreVersion": "case3-score-v1"
+        },
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "task": "3_4_1",
+          "seed": 1331,
+          "seconds": 359.584,
+          "baselineSeconds": 359.584,
+          "outcome": "success",
+          "timeout": false,
+          "note": "完成",
+          "run": "CASE3-Transport_3_4_1_realtime_s1331_20261124-201332_1xmx2euq",
+          "source": "evaluate/output/micro/CASE3-Transport",
+          "score": null,
+          "scoreVersion": null
+        }
+      ]
+    },
+    {
+      "label": "CASE 04",
+      "title": "受压防守与维修",
+      "description": "在固定火力压力下完成撤退、修理与持续防守，区分短时失误与完全失败。",
+      "image": "./resource/cases/case4.webp",
+      "video": "./resource/CASE4-human.mp4",
+      "imageAlt": "CASE4 真实游戏窗口截图：草地战场上的炮塔区初始画面",
+      "imageCaption": "真实游戏窗口截图 · 受压防守与维修开局画面",
+      "environment": "65–69 格全草地矩形图。左上布置近程和远程炮塔，当前布局在右下角布置矩阵维修湾。虫王需要清空炮塔并在受损时撤回维修。不同 seed 或布局版本的成绩属于各自的布景。",
+      "case": "CASE4-Retreat",
+      "displayMode": "score",
+      "task": "4_2_1",
+      "seed": 1331,
+      "scoreVersion": "case4-score-v1",
+      "items": [
+        {
+          "id": "tank_loss",
+          "name": "虫王损失",
+          "cap": 50,
+          "formula": "S=50×K₁；K₁=阵亡虫王/任务虫王",
+          "description": "直接惩罚主力近战单位阵亡。"
+        },
+        {
+          "id": "tank_idle",
+          "name": "虫王空闲",
+          "cap": 30,
+          "formula": "w=1.5Σ(A−3) + 2Σ(B−8)；S=30×(w/T)/R，R 取基线或 5%",
+          "description": "维修完成后仍停留，或在战场外无意义滞留都会计入。"
+        },
+        {
+          "id": "duration",
+          "name": "整体时长",
+          "cap": 30,
+          "formula": "d<0.5T：30×(1−(d/0.5T)²)；0.5T–2.5T：过 (0.5T,0) 与 (2.5T,30) 的 a=-3 二次曲线；>2.5T 取满",
+          "description": "以同 type 基线 T 为参照：越快完成，扣分越少。"
+        }
+      ],
+      "records": [
+        {
+          "kind": "baseline",
+          "kindLabel": "脚本基线",
+          "detail": "baseline · greedy 策略",
+          "casualties": {
+            "selfLost": 0,
+            "selfTotal": 2,
+            "enemyLost": 15,
+            "enemyTotal": 15
+          },
+          "score": 91.9,
+          "note": "成功",
+          "seconds": 335.328,
+          "run": "CASE4-Retreat 4_2_1 realtime · 20261125 14-23 · baseline · s1331_z546eim3",
+          "task": "4_2_1",
+          "scoreVersion": "case4-score-v1",
+          "source": "evaluate/output/micro/CASE4-Retreat",
+          "items": {
+            "tank_loss": {
+              "raw": 0.0,
+              "cap": 50,
+              "points": 0.0
+            },
+            "tank_idle": {
+              "raw": 0.0,
+              "cap": 30,
+              "points": 0.0
+            },
+            "duration": {
+              "raw": 8.061748495286487,
+              "cap": 30,
+              "points": 8.1
+            }
+          },
+          "seed": 1331,
+          "layoutVersion": 8
+        },
+        {
+          "kind": "agent",
+          "kindLabel": "gpt-6.2-sol",
+          "casualties": {
+            "selfLost": 1,
+            "selfTotal": 2,
+            "enemyLost": 15,
+            "enemyTotal": 15
+          },
+          "detail": "Codex · OpenAI Official",
+          "score": 27.3,
+          "note": "成功",
+          "seconds": 860.608,
+          "run": "CASE4-Retreat 4_2_1 realtime · 20261125 13-23 · GPT-6.2 Sol - Codex · s1331_0qzkn7aw",
+          "task": "4_2_1",
+          "scoreVersion": "case4-score-v1",
+          "source": "evaluate/output/micro/CASE4-Retreat",
+          "items": {
+            "tank_loss": {
+              "raw": 25.0,
+              "cap": 50,
+              "points": 25.0
+            },
+            "tank_idle": {
+              "raw": 17.657214893850256,
+              "cap": 30,
+              "points": 17.7
+            },
+            "duration": {
+              "raw": 30,
+              "cap": 30,
+              "points": 30.0
+            }
+          },
+          "seed": 1331,
+          "layoutVersion": 6,
+          "thinking": "medium"
+        },
+        {
+          "kind": "human",
+          "kindLabel": "人类",
+          "detail": "manual",
+          "casualties": {
+            "selfLost": 0,
+            "selfTotal": 2,
+            "enemyLost": 15,
+            "enemyTotal": 15
+          },
+          "score": 99.0,
+          "note": "成功",
+          "seconds": 187.232,
+          "run": "CASE4-Retreat 4_2_1 realtime · 20261125 14-11 · human · s1_w5rluckp",
+          "task": "4_2_1",
+          "scoreVersion": "case4-score-v1",
+          "source": "evaluate/output/micro/CASE4-Retreat",
+          "items": {
+            "tank_loss": {
+              "raw": 0.0,
+              "cap": 50,
+              "points": 0.0
+            },
+            "tank_idle": {
+              "raw": 0.0,
+              "cap": 30,
+              "points": 0.0
+            },
+            "duration": {
+              "raw": 0.9595172035344403,
+              "cap": 30,
+              "points": 1.0
+            }
+          },
+          "seed": 1,
+          "layoutVersion": 7
+        }
+      ]
+    }
+  ]
+}

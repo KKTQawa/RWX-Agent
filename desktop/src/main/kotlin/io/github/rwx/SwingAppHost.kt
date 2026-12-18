@@ -45,6 +45,8 @@ class SwingAppHost private constructor(
     val menuPanel: ComposePanel,
     private val shutdownRenderer: () -> Unit,
     skiaGameContent: (@Composable (inputEnabled: Boolean) -> Unit)? = null,
+    /** Fixed client area (`--cua`): sized before the window is shown, so no live GL resize. */
+    preferredClientSize: Dimension? = null,
 ) : PlatformFilePickerHost {
     private val skiaOverlayContent = mutableStateOf<(@Composable () -> Unit)?>(null)
     private val skiaInputEnabled = mutableStateOf(false)
@@ -82,7 +84,7 @@ class SwingAppHost private constructor(
         checkEdt()
         content.background = Color.BLACK
         content.isOpaque = true
-        content.preferredSize = Dimension(1280, 720)
+        content.preferredSize = preferredClientSize ?: Dimension(1280, 720)
         gameCanvas.name = "rwx-game"
         gameCanvas.background = Color.BLACK
         gameCanvas.isFocusable = true
@@ -275,6 +277,7 @@ class SwingAppHost private constructor(
             fullscreen: Boolean = false,
             shutdownRenderer: () -> Unit = SlickCanvasHost::shutdownRenderer,
             skiaGameContent: (@Composable (inputEnabled: Boolean) -> Unit)? = null,
+            preferredClientSize: Dimension? = null,
         ): SwingAppHost {
             checkEdt() // Check before creating even the first Swing/Compose/native component.
             System.setProperty("org.lwjgl.opengl.contextAPI", "native")
@@ -283,7 +286,7 @@ class SwingAppHost private constructor(
             val canvas = SlickAwtGLCanvas(GLData().apply { alphaSize = 8; depthSize = 24; stencilSize = 8 }, 0)
             val host = SwingAppHost(
                 frame, canvas, createDesktopComposePanel(), shutdownRenderer,
-                skiaGameContent,
+                skiaGameContent, preferredClientSize,
             )
             SlickCanvasHost.install({ host.gameCanvas }) { visible, overlay ->
                 // Showing the initial peer must finish before Slick starts. Once showing, never

@@ -129,6 +129,8 @@ public abstract class AIStrategyNode extends Serializable {
 
     /* JADX INFO: renamed from: e */
     public PointF findBuildLocation(UnitType unitType) {
+        var rwxV4 = this.aiController.rwxV4Tuning();
+        var fabricatorTuning = this.aiController.rwxFabricatorTuning();
         int iC;
         GameEngine gameEngine = GameEngine.getInstance();
         PointF pointF = new PointF();
@@ -136,18 +138,16 @@ public abstract class AIStrategyNode extends Serializable {
         UnitMovementType unitMovementType = UnitMovementType.LAND;
         BaseUnit baseUnitCanAttack = null;
         if (unitType == UnitTypeEnum.seaFactory) {
-            f = 600.0f;
+            f = rwxV4.navalRadiusStart();
             unitMovementType = UnitMovementType.WATER;
         }
-        for (int i = 0; i < 15; i++) {
-            UnitTypeEnum unitTypeEnum = null;
+        for (int i = 0; i < rwxV4.placementAttempts(); i++) {
+            UnitType unitTypeEnum = null;
             boolean z = false;
             boolean z2 = false;
             if (this instanceof BaseZone) {
                 BaseZone baseZone = (BaseZone) this;
-                if (i < 6 && unitType == UnitTypeEnum.fabricator) {
-                    unitTypeEnum = UnitTypeEnum.fabricator;
-                }
+                unitTypeEnum = fabricatorTuning.clusterType(unitType, i, rwxV4);
                 if (unitTypeEnum != null) {
                     OrderableUnit orderableUnit = null;
                     if (baseUnitCanAttack == null) {
@@ -204,7 +204,7 @@ public abstract class AIStrategyNode extends Serializable {
                     return pointF;
                 }
                 if (unitType == UnitTypeEnum.seaFactory) {
-                    f += 100.0f;
+                    f += rwxV4.navalRadiusStep();
                 }
             }
         }

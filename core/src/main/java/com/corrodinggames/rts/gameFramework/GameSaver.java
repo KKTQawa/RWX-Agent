@@ -167,7 +167,8 @@ public class GameSaver {
             CustomUnitConfig.a(gameOutputStream);
             gameOutputStream.endBlock("customUnitsBlock");
             gameOutputStream.startBlock("gameSetup");
-            boolean z = gameEngine.networkEngine.networkGameActive || gameEngine.networkEngine.singleplayerServer;
+            boolean z = gameEngine.networkEngine.networkGameActive || gameEngine.networkEngine.singleplayerServer
+                    || com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.hasStandaloneRules();
             gameOutputStream.writeBoolean(gameEngine.networkEngine.networkGameActive);
             gameOutputStream.writeBoolean(gameEngine.networkEngine.singleplayerServer);
             gameOutputStream.writeBoolean(z);
@@ -417,6 +418,7 @@ public class GameSaver {
                         numValueOf = Integer.valueOf(gameEngine.currentUnitCap);
                         numValueOf2 = Integer.valueOf(gameEngine.maxUnitCap);
                     }
+                    if (!z3) com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.restoreSavedRules(false);
                     if (i >= 56) {
                         gameInputStream.startBlockNamed("gameSetup");
                         boolean z4 = gameInputStream.readBoolean();
@@ -430,6 +432,7 @@ public class GameSaver {
                             GameEngine.log("Using game rules from save");
                             gameEngine.replayEngine.hasGameSetupRead = true;
                             gameEngine.networkEngine.a(gameInputStream);
+                            com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.restoreSavedRules(!z4 && !z6);
                             numValueOf = Integer.valueOf(gameEngine.currentUnitCap);
                             numValueOf2 = Integer.valueOf(gameEngine.maxUnitCap);
                             if ((z4 || z6) && !gameEngine.networkEngine.singleplayerServer && !gameEngine.networkEngine.networkGameActive && !gameEngine.replayEngine.j()) {

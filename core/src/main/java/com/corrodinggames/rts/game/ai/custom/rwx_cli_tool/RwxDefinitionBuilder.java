@@ -56,7 +56,9 @@ public final class RwxDefinitionBuilder {
                 stats.price > 0 ? stats.price : null,
                 stats.buildSeconds > 0 ? stats.buildSeconds : null);
 
-        float shield = prototype == null ? 0.0f : prototype.unitShieldMax;
+        // shield 是护盾池（构造函数里等于护盾上限）；unitShieldMax 是“本次被打掉的护盾量”，
+        // 原型上恒为 0，读它会让所有单位都显示成没有护盾。
+        float shield = prototype == null ? 0.0f : prototype.shield;
         float armor = prototype == null ? 0.0f : prototype.unitArmor;
         RwxUnitDefinition.Hp hp = new RwxUnitDefinition.Hp(
                 stats.maxHealth, Math.max(0.0f, shield), Math.max(0.0f, armor));
@@ -231,12 +233,30 @@ public final class RwxDefinitionBuilder {
     private static void collectActions(RwxUnitDefinition definition, UnitType type,
                                        RwxUnitQueryCatalog.UnitStats stats) {
         Set<String> seen = new LinkedHashSet<>();
+        // UnitType.a(level) 是引擎启动时预建的动作表，个别单位（潜艇的上浮/下潜、
+        // 运输机的卸下/取消）只挂在原型的 getAvailableActions() 上，这里两处都扫。
+        List<AbstractUnitAction> candidates = new ArrayList<>();
         for (int level = 1; level <= 3; level++) {
-            for (AbstractUnitAction action : RwxUnitQueryCatalog.actionsOf(type, level)) {
+            candidates.addAll(RwxUnitQueryCatalog.actionsOf(type, level));
+        }
+        BaseUnit prototype = RwxUnitQueryCatalog.prototype(type);
+        if (prototype != null) {
+            try {
+                List<AbstractUnitAction> fromPrototype = prototype.getAvailableActions();
+                if (fromPrototype != null) candidates.addAll(fromPrototype);
+            } catch (RuntimeException ignored) {
+                // 原型还没准备好时跳过，不影响其它动作。
+            }
+        }
+        {
+            for (AbstractUnitAction action : candidates) {
                 String id = action.getActionIdString();
                 if (id == null || id.trim().isEmpty()) continue;
-                // 旧工厂的升级动作会生成 c_1 / 110 这类内部占位 id，不属于可展示动作。
-                if (id.matches("\\d+") || id.matches("c_\\d+")) continue;
+                // 旧工厂的升级动作会生成 c_1 / 110 这类内部占位 id，它们的显示名是空的；
+                // 潜艇的 Surface/Dive 也用数字 id，但有显示名，不能跟着一起丢掉。
+                String displayName = action.getDisplayName();
+                boolean unnamed = displayName == null || displayName.trim().isEmpty();
+                if (unnamed && (id.matches("\\d+") || id.matches("c_\\d+"))) continue;
                 ActionDisplayType displayType = action.getActionDisplayType();
                 if (displayType == ActionDisplayType.infoOnly
                         || displayType == ActionDisplayType.infoOnlyNoBox
@@ -265,11 +285,15 @@ public final class RwxDefinitionBuilder {
                     // popupQueue 类动作（建造核弹/反核弹）没有产出类型，用 action id 更准确。
                     if (produced == null && "produce".equals(kind)) kind = camelCase(id);
                 }
-                if (kind == null || kind.isEmpty() || kind.matches("\\d+")) continue;
+                // 数字 id 的动作用一个通用动词，避免渲染层把它当占位符。
+                if (kind != null && kind.matches("\\d+")) kind = "action";
+                // 无名 + 通用动词 = 内部占位（如 '_0'），不进百科。
+                if (unnamed && "action".equals(kind)) continue;
+                if (kind == null || kind.isEmpty()) continue;
                 Integer cost = action.getCostAmount() > 0 ? action.getCostAmount() : null;
                 String target = action.usesActionTarget() ? "target" : null;
                 definition.actions.add(new RwxUnitDefinition.ActionDef(
-                        id, action.getDisplayName(), kind, cost, target, action.isCancel()));
+                        id, displayName, kind, cost, target, action.isCancel()));
 
                 if (!production) continue;
                 if (displayType == ActionDisplayType.queueUnit

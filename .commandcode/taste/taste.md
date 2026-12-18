@@ -1,0 +1,3 @@
+- Before launching a training/eval run on the remote server, verify the server environment matches the local one (code hashes, assets/map/unit files, runtime jars and JDK) and report any mismatch rather than assuming parity. Confidence: 0.6
+- When investigating in a repository shared with parallel agents, do not overwrite existing file changes and clearly distinguish the current implementation from findings that still require verification. Confidence: 0.95
+- Wants reusable knowledge accumulated during an exploration task kept as markdown inside the task folder, split by role: one persistent rules/mechanics document for durable facts (identity, rules, entity types) and separate per-session records, rather than one mixed log. Confidence: 0.55

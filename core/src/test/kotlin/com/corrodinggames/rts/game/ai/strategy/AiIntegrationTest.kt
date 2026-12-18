@@ -5,6 +5,7 @@ import com.corrodinggames.rts.game.ai.AIController
 import com.corrodinggames.rts.game.ai.BaseZone
 import com.corrodinggames.rts.game.ai.custom.high.CustomHighAiStrategy
 import com.corrodinggames.rts.game.ai.custom.myai.MyHighStrategy
+import com.corrodinggames.rts.game.ai.custom.rl.AiRlConfig
 import com.corrodinggames.rts.game.units.UnitType
 import com.corrodinggames.rts.game.units.UnitTypeEnum
 import com.corrodinggames.rts.game.units.land.BuilderUnit
@@ -20,6 +21,7 @@ import io.github.rwx.ui.model.BattleRoomPlayer
 import io.github.rwx.ui.model.DialogFormField
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.util.Locale
 import kotlin.test.*
 
 class AiIntegrationTest {
@@ -116,6 +118,58 @@ class AiIntegrationTest {
         team.updateTeam(25f)
         assertTrue(team.overridesBuildingProduction())
         assertEquals(listOf("start", "economy:25.0", "buildings:25.0"), agents.single().phases)
+    }
+
+    @Test
+    fun `building score table stays opt in and only becomes visible once the strategy runs`() {
+        val table = AiBuildingScoreTable()
+        replaceDefinition(AiDefinition.custom(testCode, "test.ai", "Test AI", "测试AI") {
+            object : AiStrategy {
+                override fun id() = "score.table.v1"
+                override fun buildingScoreTable(): AiBuildingScoreTable = table
+            }
+        })
+        val team = team()
+        assertNull(team.rwxBuildingScoreTable())
+        team.updateTeam(25f)
+        assertSame(table, team.rwxBuildingScoreTable())
+        // 表在 enable 之前不接管，BaseZone 仍走原版分支
+        assertFalse(team.rwxBuildingScoreTable()!!.isEnabled)
+        table.enable()
+        assertTrue(team.rwxBuildingScoreTable()!!.isEnabled)
+    }
+
+    @Test
+    fun `a strategy without a table keeps the original scorer`() {
+        val team = team()
+        team.updateTeam(25f)
+        assertNull(team.rwxBuildingScoreTable())
+    }
+
+    @Test
+    fun `impossible branches default to the shared original preset`() {
+        val team = team(difficulty = 2)
+        assertSame(AiImpossibleBranches.ORIGINAL, team.rwxImpossibleBranches())
+    }
+
+    @Test
+    fun `a strategy can supply its own impossible preset`() {
+        val tuned = AiImpossibleBranches.Veterans()
+        replaceDefinition(AiDefinition.custom(testCode, "test.ai", "Test AI", "测试AI") {
+            object : AiStrategy {
+                override fun id() = "impossible.flag.v1"
+                override fun rwxImpossibleBranches() = tuned
+            }
+        })
+        val team = team()
+        assertSame(AiImpossibleBranches.ORIGINAL, team.rwxImpossibleBranches())
+        team.updateTeam(25f)
+        assertSame(tuned, team.rwxImpossibleBranches())
+        // 自定义 AI 的 originalDifficulty 是 0（中等），flag 是唯一的开关来源
+        assertTrue(team.rwxImpossibleBranches().isEnabled())
+        assertEquals(150f, team.rwxImpossibleBranches().defensiveScoreBase(), 0.001f)
+        assertEquals(12, team.rwxImpossibleBranches().builderGroupMaxUnits())
+        assertTrue(team.rwxImpossibleBranches().wideAntiAir(team))
     }
 
     @Test
@@ -255,6 +309,28 @@ class AiIntegrationTest {
         val override = playerConfigForm(player, options, isHost = true).fields
             .filterIsInstance<DialogFormField.Choice>().single { it.id == "aiDifficulty" }
         assertEquals(testCode.toString(), override.options[override.selectedIndex].value)
+    }
+
+    @Test
+    fun `room AI lists expose the delivery and RSI labels without autopilot`() {
+        val options = engine.networkEngine.roomSettings.apply { aiDifficulty = 23 }
+        val player = BattleRoomPlayer("0", "AI", "1", "A", isAI = true, aiDifficultyOverride = 23)
+        val forms = listOf(battleRoomOptionsForm(options), playerConfigForm(player, options, isHost = true))
+        for (form in forms) {
+            val field = form.fields.filterIsInstance<DialogFormField.Choice>().single { it.id == "aiDifficulty" }
+            assertEquals("20", field.options[field.selectedIndex].value)
+            val labels = field.options.associate { it.value to it.label }
+            assertFalse("6" in labels)
+            assertEquals("Hard-up v1", labels["20"])
+            assertFalse("23" in labels)
+            assertEquals(1, field.options.count { it.label == "Hard-up v1" })
+            assertEquals("RSI-test1", labels["22"])
+        }
+        assertEquals("RSI-模版", AiRegistry.find(21)!!.displayName(Locale.SIMPLIFIED_CHINESE))
+        assertEquals("rwx.ai-autopilot", AiRegistry.find(6)!!.id())
+        assertSame(AiRlConfig.current(), AiRlConfig.currentSecond())
+        assertEquals(15f, AiRlConfig.current().cadence.economy())
+        assertTrue(AiRlConfig.current().overrideCombatUnitProduction)
     }
 
     @Test

@@ -264,6 +264,7 @@ class SlickGame(
 
     @Volatile
     private var latestFrameSnapshot: SlickFrameSnapshot? = null
+
     private var latestFrameSnapshotSequence: Long = 0L
     private val pendingFrameSnapshotRequest = AtomicReference<CompletableFuture<SlickFrameSnapshot?>?>(null)
 

@@ -26,11 +26,12 @@ public final class MicroCommandProfile {
         entry(Command.TRANSPORT_PRODUCTION,"A",null);entry(Command.TRANSPORT_FLEET,"A",null);
         entry(Command.TRANSPORT_PRODUCE,"B",null);entry(Command.TRANSPORT_LOAD,"B",null);
         entry(Command.TRANSPORT_MOVE,"B",null);entry(Command.TRANSPORT_UNLOAD,"B",null);
-        entry(Command.TRANSPORT_HELP,"C",null);
+        entry(Command.TRANSPORT_BEGIN,"C",null);entry(Command.TRANSPORT_HELP,"C",null);
         entry(Command.RETREAT_STATE,"A",null);entry(Command.RETREAT_BEGIN,"C",null);entry(Command.RETREAT_HELP,"C",null);
         // Full-game read-only observations a case may borrow instead of duplicating them.
         entry(Command.MAP_SHOW,"A",null);entry(Command.MAP_REACH,"A",null);
         entry(Command.UNIT_LIST,"A",null);entry(Command.UNIT_SHOW,"A",null);
+        entry(Command.ACTIONS,"A",null);
         entry(Command.THREATS,"A",null);
         // Full-game order commands a case may gate itself (per-unit authority lives in its session).
         entry(Command.ORDER_MOVE,"B",null);entry(Command.ORDER_ATTACK_MOVE,"B",null);

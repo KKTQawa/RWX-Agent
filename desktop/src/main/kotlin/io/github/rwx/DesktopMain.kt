@@ -32,9 +32,21 @@ import java.util.concurrent.atomic.AtomicReference
 object DesktopMain : KoinComponent {
     @JvmStatic
     fun main(args: Array<String>) {
-        val startup = AppOptions.parseArgs(args, isDesktop = true)
+        val loopDir = args.firstOrNull { it.startsWith("--rollout-loop=") }?.substringAfter('=')?.takeIf { it.isNotBlank() }
+        val effectiveArgs = if (loopDir == null) args else args.filterNot { it.startsWith("--rollout-loop=") }.toTypedArray()
+        val startup = AppOptions.parseArgs(effectiveArgs, isDesktop = true)
         startup.dataDir?.let { System.setProperty("launch.dir", java.io.File(it).absolutePath) }
         startup.cliPortFile?.let { System.setProperty("rwx.cli.portFile", java.io.File(it).absolutePath) }
+        if (loopDir != null) {
+            io.github.rwx.headless.rollout.RolloutLoop.run(loopDir, startup)
+            return
+        }
+        if (startup.rolloutConfig != null || startup.replayCheck != null) {
+            // A rollout owns the whole process: one fully configured AI-vs-AI match (or one replay
+            // verification pass), as fast as the CPU allows, then exit. No app, CLI or renderer.
+            io.github.rwx.headless.rollout.HeadlessRollout.run(startup)
+            return
+        }
         if (startup.headless) {
             // --headless covers two different jobs. The batch runner loads exactly one map,
             // replay or server, steps a fixed number of frames and exits; it needs no app layer.
@@ -100,6 +112,7 @@ object DesktopMain : KoinComponent {
         Runtime.getRuntime().addShutdownHook(Thread { steamBridge.shutdown() })
         SwingUtilities.invokeLater {
             val cliTool = AtomicReference<RwxCliTool?>(null)
+            val cuaMode = AtomicReference<AutoCloseable?>(null)
             val host = when (renderBackend) {
                 DesktopRenderBackend.Skia -> SwingAppHost.create(
                     fullscreen = SettingsEngine.getInstance().slick2dFullScreen,
@@ -110,16 +123,25 @@ object DesktopMain : KoinComponent {
                 )
 
                 DesktopRenderBackend.Slick -> SwingAppHost.create(
-                    fullscreen = SettingsEngine.getInstance().slick2dFullScreen
+                    fullscreen = SettingsEngine.getInstance().slick2dFullScreen,
+                    // CUA 客户区尺寸在建窗前就定下来：pack() 会把它加上装饰，避免窗口显示后再改尺寸
+                    // （GL 画布正在加载地图时被 resize 会把加载握手打乱，界面会卡在 Loading map data）。
+                    preferredClientSize = options.cuaConfig?.let(io.github.rwx.cua.CuaWindow::preferredSize),
                 )
                 DesktopRenderBackend.Headless -> error("Headless mode does not create a desktop host")
             }
             bridge.filePickerHost = host
+            com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.installDesktopClose(host::requestClose)
+            if (options.cuaConfig != null && java.lang.Boolean.getBoolean("rwx.cua.collectOnStart")) {
+                com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.armOnDesktopLaunch()
+            }
             host.closeCompletion.whenComplete { _, error ->
                 if (error != null) {
                     logger.error(error) { "Desktop shutdown failed; native frame was not disposed" }
                 } else {
+                    com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.windowClosed()
                     cliTool.getAndSet(null)?.close()
+                    cuaMode.getAndSet(null)?.close()
                     bridge.filePickerHost = null
                     GlobalContext.stopKoin()
                     kotlin.system.exitProcess(0)
@@ -150,6 +172,10 @@ object DesktopMain : KoinComponent {
                         { command, arguments -> session.executeCliCommand(command, arguments).get() },
                         session.cliDelivery,
                     ))
+                }
+                if (options.cuaConfig != null) {
+                    require(renderBackend == DesktopRenderBackend.Slick) { "--cua needs the slick renderer" }
+                    cuaMode.set(io.github.rwx.cua.CuaWindow.install(options, host))
                 }
             } catch (error: Throwable) {
                 bridge.filePickerHost = null

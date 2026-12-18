@@ -1,0 +1,39 @@
+没有标明出生点配置的，就默认是1-2 3-4 5-6 ...
+
+官方：
+[p2]Lake (2p)
+[p2]Ice Island (2p)
+[p6]Crossing (6p) 1-2
+
+[p6]Valley Pass (6p) 1-2 3-4
+[p4]Lava Vortex (4p) 1-4 2-3
+
+自定义：
+岩浆岛(去岛)4p 1-4 2-3
+
+[2]方岛战争
+Whale_[2p]_[By Tstis]
+2p三岔路口
+2p_Odas_byTeoshebo
+2p_Mainkheim_byTeoshebo
+火桥F
+岩浆对峙2p
+Remmy_world_[2p]_[By Tstis]
+十字路口6p 1-2 4-5 3-6
+10p环湖绝对平衡 1-2 7-8 5-6 
+火山(去岛)(8p)
+
+看门狗两岸4p 1-4 2-3
+4p_Lanes 1-4 2-3
+争霸[2p]_[By Tstis]
+(4p)_strait4p_by_abstract 1-3 2-4
+
+[p4]Tropical Clash (4p) 1-4 2-3
+水田2P
+[p2](2p)荆棘玫瑰-闪亮飞镖岛
+2p防守练习
+
+核镇[4p]_[By Tstis] 1-2 3-4
+(6p)_Mortalis_byTeoshebo 1-2 3-4 5-6
+(4p)_Core of the Power_[by Mercer] 1-2 3-4
+

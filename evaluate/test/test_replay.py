@@ -7,7 +7,9 @@
 
 1. 合成回放往返测试——按引擎写侧布局造一个最小的 .replay，验证解析出的每个字段；
    顺便覆盖中文地图名/队名（Java modified UTF-8）、gzip 存档块、系统命令、聊天、截断容错。
-2. 真实回放回归——解析仓库 ``replays/`` 下的样本，断言全部能出结果、命令字段精确消费。
+2. 真实回放回归——解析仓库 ``replays/``（含历史归档 ``replays/old/``）下的样本，
+   断言全部能出结果、命令字段精确消费。收集进对局目录的微操回放不在根目录，
+   所以根目录为空时用 ``old/`` 的历史完整对局作为样本集。
 """
 
 import gzip
@@ -22,6 +24,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 sys.path.insert(0, os.path.join(REPO_ROOT, "evaluate", "utils"))
 
 import replay as rp  # noqa: E402
+import replay_map  # noqa: E402
 
 REPLAY_DIR = os.path.join(REPO_ROOT, "replays")
 
@@ -158,6 +161,8 @@ def _save_block_payload(map_path, team_name, shell_units):
     payload.int(rp.SUPPORTED_PROTOCOL)
     payload.boolean(False)
     payload.block("saveCompression", gzip.compress(inner.bytes(), mtime=0))
+    payload.short(rp.MAGIC_SHORT)
+    payload.utf("<SAVE END>")
     return payload.bytes()
 
 
@@ -354,6 +359,22 @@ class SyntheticReplayTest(unittest.TestCase):
         self.assertEqual(self.replay.meta.teams[0].name, "测试玩家")
         self.assertEqual(self.replay.meta.teams[0].credits, 4000)
         self.assertTrue(self.replay.meta.setup_networked)
+
+    def test_map_patch_preserves_save_footer_and_replay_commands(self):
+        with open(self.path, "rb") as stream:
+            original = stream.read()
+        map_path = "assets/maps/skirmish/替换地图.tmx"
+        patched, previous = replay_map.patch_bytes(original, map_path)
+        self.assertEqual(previous, self.replay.meta.map_path)
+        old_header, old_blocks = replay_map._read_container(original)
+        new_header, new_blocks = replay_map._read_container(patched)
+        self.assertEqual(old_header, new_header)
+        self.assertEqual([b for b in old_blocks if b[0] != "gamesave"],
+                         [b for b in new_blocks if b[0] != "gamesave"])
+        save = dict(new_blocks)["gamesave"]
+        self.assertTrue(save.endswith(struct.pack(">H", rp.MAGIC_SHORT) +
+                                      replay_map._utf_bytes("<SAVE END>")))
+        self.assertEqual(replay_map._map_path_from_save(save), map_path)
 
     def test_meta_unit_shells(self):
         self.assertEqual(
@@ -561,6 +582,17 @@ class ToleranceTest(unittest.TestCase):
         with self.assertRaises(rp.ReplayError):
             rp.Replay.load(path, strict=True)
 
+    def test_truncated_replay_keeps_tick_clock(self):
+        """未完成录制（无 end/meta、全程无 resync）时 tick→时间必须按标称速率外推。
+
+        回归：`anchors` 永远至少有 `(0, 0)` 一个起点，旧实现把“只有一个锚点”当成
+        “超出最后一个锚点”，用零跨度算出 0，整局时间全为 0，端口命令一条都对不上。
+        """
+        replay = rp.Replay("synthetic")
+        self.assertEqual(replay.anchors, [(0, 0)])
+        self.assertEqual(replay.tick_to_ms(52), 832)
+        self.assertEqual(replay.tick_to_ms(36132), 578112)
+
     def test_strict_mode_raises_on_truncation(self):
         with self.assertRaises(rp.ReplayError):
             rp.Replay.load(self._write_cut(len(self.data) - 40), strict=True)
@@ -571,15 +603,25 @@ class ToleranceTest(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@unittest.skipUnless(os.path.isdir(REPLAY_DIR), "仓库内没有 replays/ 样本")
+def replay_samples():
+    """根目录的新录制样本加上 ``old/`` 的历史样本；收集进对局目录的回放不在这里。"""
+    paths = []
+    for folder in (REPLAY_DIR, os.path.join(REPLAY_DIR, "old")):
+        if not os.path.isdir(folder):
+            continue
+        paths += [
+            os.path.join(folder, name)
+            for name in sorted(os.listdir(folder))
+            if name.lower().endswith(".replay")
+        ]
+    return paths
+
+
+@unittest.skipUnless(replay_samples(), "仓库内没有 replays/ 样本")
 class RealReplayTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.paths = [
-            os.path.join(REPLAY_DIR, name)
-            for name in sorted(os.listdir(REPLAY_DIR))
-            if name.lower().endswith(".replay")
-        ]
+        cls.paths = replay_samples()
         cls.parsed = [(path, rp.Replay.load(path)) for path in cls.paths]
 
     def test_all_files_parse(self):

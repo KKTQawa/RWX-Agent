@@ -8,6 +8,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -18,8 +19,13 @@ public final class RwxCliTool implements AutoCloseable {
      * Clients are served on a small pool: a single long-running command (a 10-minute
      * {@code step}, a stalled socket) used to block the accept loop, so every other caller —
      * including the PowerShell terminal — waited behind it.
+     *
+     * <p>8 lets one match host several cooperating agents plus a human/monitor connection.
+     * More clients than threads are refused with {@code too many concurrent CLI clients}
+     * instead of queueing silently; the command stream itself is still serialised on the
+     * game thread, so raising this only buys headroom, not throughput.
      */
-    private static final int MAX_CLIENT_THREADS = 4;
+    private static final int MAX_CLIENT_THREADS = 8;
     /** Connection identity for the "one session, two consumers" note; 0 is never used. */
     private static final java.util.concurrent.atomic.AtomicLong CONNECTION_IDS =
             new java.util.concurrent.atomic.AtomicLong();
@@ -139,6 +145,9 @@ public final class RwxCliTool implements AutoCloseable {
 
     @Override
     public void close() {
+        // The replay has to be finalized before anything else: a truncated recording cannot be
+        // opened again, and the evidence is worth little if the match cannot be watched back.
+        RwxReplayShutdown.finalizeQuietly();
         clients.shutdownNow();
         try {
             listener.close();
@@ -153,6 +162,11 @@ public final class RwxCliTool implements AutoCloseable {
     /** Walks up from the working directory to the checkout root (marker: settings.gradle.kts). */
     /** Repository root used for port files, recordings and default evaluation evidence. */
     public static java.nio.file.Path repoRoot() {
+        String configured = System.getProperty("rwx.repoDir");
+        if (configured != null && !configured.isBlank()) {
+            java.nio.file.Path path = java.nio.file.Path.of(configured).toAbsolutePath().normalize();
+            if (java.nio.file.Files.isRegularFile(path.resolve("settings.gradle.kts"))) return path;
+        }
         java.nio.file.Path current = java.nio.file.Path.of(System.getProperty("launch.dir", "")).toAbsolutePath().normalize();
         for (int depth = 0; depth < 8 && current != null; depth++) {
             if (java.nio.file.Files.isRegularFile(current.resolve("settings.gradle.kts"))) {
@@ -183,7 +197,8 @@ public final class RwxCliTool implements AutoCloseable {
                 // or leaking a socket nobody will ever read.
                 try (Socket rejected = client) {
                     rejected.getOutputStream().write(
-                            "error: too many concurrent CLI clients\n".getBytes(StandardCharsets.UTF_8));
+                            ("error: too many concurrent CLI clients (limit " + MAX_CLIENT_THREADS
+                                    + ")\n").getBytes(StandardCharsets.UTF_8));
                 } catch (IOException ignored) {
                     // The client went away before it could be told; nothing to do.
                 }
@@ -316,13 +331,83 @@ public final class RwxCliTool implements AutoCloseable {
      */
     private static String handle(String line, RwxCliCommandExecutor executor, RwxDelivery delivery,
                                  String session, long connection) {
+        // A tab means the canonical command\tbase64 transport, which carries exactly one command by
+        // construction. Chaining therefore exists only for a plain-text line on the raw socket.
+        if (line.indexOf('\t') >= 0) {
+            return executeOne(line, executor, delivery, session, connection);
+        }
+        java.util.List<RwxCommandLine.Segment> segments = RwxCommandLine.segments(line);
+        if (segments.size() <= 1) {
+            // An ordinary line: same path as before, plus a stripped trailing comment. A line that
+            // was only a comment carries nothing to run, so it reports the existing empty-command error.
+            return executeOne(segments.isEmpty() ? "" : segments.get(0).text,
+                    executor, delivery, session, connection);
+        }
+        StringBuilder reply = new StringBuilder();
+        boolean failed = false;
+        int done = 0;
+        for (RwxCommandLine.Segment segment : segments) {
+            if (failed) break;
+            if (segment.operator == RwxCommandLine.Operator.SETTLE) settle(segment.settleMillis);
+            String one = executeOne(segment.text, executor, delivery, session, connection);
+            if (reply.length() > 0) reply.append('\n');
+            reply.append(one);
+            done++;
+            failed = one != null && one.startsWith("error:");
+        }
+        if (failed && done < segments.size()) reply.append('\n').append(skipped(done, segments));
+        return reply.toString();
+    }
+
+    /**
+     * Explicit aftermath of a {@code &&} stop.
+     *
+     * <p>Without this line a chain that stops early looks exactly like a chain that finished: the
+     * caller sees one error and no sign that the rest of the line never ran, which is how a failed
+     * build silently swallows the orders quoted after it. The count and the skipped text are the
+     * whole point, so they are always printed.</p>
+     */
+    static String skipped(int done, List<RwxCommandLine.Segment> segments) {
+        int total = segments.size(), missing = total - done;
+        StringBuilder text = new StringBuilder();
+        text.append("note: `&&` chain stopped after command ").append(done).append('/').append(total)
+                .append("; ").append(missing).append(" later command(s) were NOT run:");
+        int shown = 0;
+        for (RwxCommandLine.Segment segment : segments.subList(done, segments.size())) {
+            if (shown == MAX_SKIPPED_SHOWN) {
+                text.append(" …and ").append(missing - shown).append(" more");
+                break;
+            }
+            String one = segment.text.trim();
+            text.append("\n  ").append(shown + 1).append(". ")
+                    .append(one.length() <= MAX_SKIPPED_CHARS
+                            ? one : one.substring(0, MAX_SKIPPED_CHARS) + "…");
+            shown++;
+        }
+        text.append("\nrun them as their own commands to get their real receipts");
+        return text.toString();
+    }
+
+    /** Longest skipped command echoed back; the tail stays out so one line cannot flood a reply. */
+    private static final int MAX_SKIPPED_CHARS = 100;
+    /** Skipped commands listed by name before the reply switches to a count. */
+    private static final int MAX_SKIPPED_SHOWN = 6;
+
+    /**
+     * One command plus its latency record.
+     *
+     * <p>A chain runs this once per segment, so the evidence keeps one row per command instead of
+     * one per line — a chained line is several commands, and each has its own receipt.</p>
+     */
+    private static String executeOne(String line, RwxCliCommandExecutor executor, RwxDelivery delivery,
+                                     String session, long connection) {
         long receivedWall = System.currentTimeMillis();
         int receivedGame = RwxDeliveryTrace.gameMillis();
-        // {session, command, channel} as resolved by dispatch; null until known.
+        // {session, command, channel} as resolved by dispatchOne; null until known.
         String[] traced = new String[3];
         String reply;
         try {
-            reply = dispatch(line, executor, delivery, session, traced, connection);
+            reply = dispatchOne(line, executor, delivery, session, traced, connection);
         } catch (RuntimeException | Error error) {
             RwxDeliveryTrace.command(orDefault(traced[0], session), orDefault(traced[1], ""), receivedWall,
                     receivedGame, orDefault(traced[2], "none"), true);
@@ -333,12 +418,55 @@ public final class RwxCliTool implements AutoCloseable {
         return reply;
     }
 
+    /**
+     * Releases one {@code &&&} contract: returns as soon as the world has moved on, or after
+     * {@code millis} at the latest.
+     *
+     * <p>"Moved on" depends on where we are. With no match loaded there is nothing to step, so the
+     * wait ends when a match becomes active — that is what makes
+     * {@code rwx-battleroom-start --record &&& rwx-game-replay-status} wait for the level to load
+     * instead of reading the pre-start state. With a match already active the wait ends when its
+     * game clock advances, i.e. after one simulation step; a paused match therefore waits out the
+     * cap, which is the honest answer because nothing stepped.</p>
+     *
+     * <p>The cap is the only exit in the menu or while a map is still loading, where neither
+     * signal can fire.</p>
+     */
+    private static void settle(int millis) {
+        com.corrodinggames.rts.gameFramework.GameEngine engine =
+                com.corrodinggames.rts.gameFramework.GameEngine.getInstance();
+        boolean wasActive = activeGame(engine);
+        int before = engine == null ? 0 : engine.gameTimeMillis;
+        long deadline = System.currentTimeMillis() + Math.max(1, millis);
+        while (System.currentTimeMillis() < deadline) {
+            engine = com.corrodinggames.rts.gameFramework.GameEngine.getInstance();
+            if (wasActive) {
+                if (engine != null && engine.gameTimeMillis != before) return;
+            } else if (activeGame(engine)) {
+                return;
+            }
+            try {
+                Thread.sleep(10L);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** Same test the match recorder uses, so "active" means one thing across the CLI. */
+    private static boolean activeGame(com.corrodinggames.rts.gameFramework.GameEngine engine) {
+        return engine != null && engine.hasLoadedLevel && !engine.isStopped && !engine.isMenuBackgroundMap
+                && (engine.networkEngine == null || !engine.networkEngine.networkGameActive
+                    || engine.networkEngine.gameHasBeenStarted);
+    }
+
     private static String orDefault(String value, String fallback) {
         return value == null ? fallback : value;
     }
 
-    private static String dispatch(String line, RwxCliCommandExecutor executor, RwxDelivery delivery,
-                                   String session, String[] traced, long connection) {
+    private static String dispatchOne(String line, RwxCliCommandExecutor executor, RwxDelivery delivery,
+                                      String session, String[] traced, long connection) {
         try {
             String normalized = line.trim().replaceFirst("^\\uFEFF", "");
             String command;
@@ -380,7 +508,19 @@ public final class RwxCliTool implements AutoCloseable {
                 throw new IllegalArgumentException("--session must be 1-64 characters of A-Z a-z 0-9 - _ . :");
             }
             traced[0] = session;
-            arguments = argv;
+            // `--flag=value` is folded into the engine's two-token form once, here, so the four
+            // independent argument parsers in this package accept it without changing.
+            java.util.List<String> folded = new java.util.ArrayList<>(argv.size() + 2);
+            for (String token : argv) {
+                int equals = token.startsWith("--") ? token.indexOf('=') : -1;
+                if (equals > 2) {
+                    folded.add(token.substring(0, equals));
+                    folded.add(token.substring(equals + 1));
+                } else {
+                    folded.add(token);
+                }
+            }
+            arguments = folded;
             RwxCliCommands.Command registered = RwxCliCommands.find(command);
             if (!com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.allowed(registered)) {
                 var micro = com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.current();
@@ -421,7 +561,7 @@ public final class RwxCliTool implements AutoCloseable {
             try {
                 message = executor.execute(registered, arguments);
             } catch (Exception error) {
-                evaluate.utils.EngineEvidence.endRequest("error: " + describe(error));
+                evaluate.utils.EngineEvidence.endRequest("error: " + describe(error), error);
                 throw error;
             }
             evaluate.utils.EngineEvidence.endRequest(message);
@@ -705,11 +845,16 @@ public final class RwxCliTool implements AutoCloseable {
                 Write-Host 'RWX command terminal ready. Run: rwx-help  (then: rwx-skirmish)'
                 """.replace("__PORT__", Integer.toString(port))
                 .replace("__FUNCTIONS__", terminalFunctions());
-        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
+        // 整段脚本 base64 化后约 27 KB：Windows 命令行上限 32 767 字符、cmd.exe 更早就截断，
+        // 直接 -EncodedCommand 在真机会静默失败（窗口不出现）。落成临时 .ps1 再用 -File 启动，与长度无关。
         try {
+            java.nio.file.Path scriptFile = java.nio.file.Files.createTempFile("rwx-cli-terminal-", ".ps1");
+            scriptFile.toFile().deleteOnExit();
+            java.nio.file.Files.writeString(scriptFile, script, StandardCharsets.UTF_8);
             new ProcessBuilder(
                     "cmd.exe", "/c", "start", "RWX Command Terminal", "powershell.exe",
-                    "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded
+                    "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                    "-File", scriptFile.toAbsolutePath().toString()
             ).start();
             System.out.println("RWX command terminal opened; enter: rwx-skirmish");
         } catch (IOException error) {

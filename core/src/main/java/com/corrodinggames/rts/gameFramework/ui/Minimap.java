@@ -265,6 +265,16 @@ public class Minimap {
         }
     }
 
+    /** GUI 区域上报用：小地图左上角（CUA 命令端点需要它来描述 M 区域）。 */
+    public int getMinimapX() {
+        return (int) this.x;
+    }
+
+    /** GUI 区域上报用：小地图左上角。 */
+    public int getMinimapY() {
+        return (int) this.y;
+    }
+
     /* JADX INFO: renamed from: b */
     public int getBottomY() {
         return (int) (this.y + this.height);
@@ -577,8 +587,11 @@ public class Minimap {
         for (int i12 = -1; i12 < PlayerTeam.TEAM_NEUTRAL; i12++) {
             PlayerTeam playerTeamK = PlayerTeam.k(i12);
             if (playerTeamK != null) {
+                int replayColor = gameEngine.replayEngine.rwxPresentation.colorIndex(playerTeamK);
                 Paint paint = playerTeamK.teamColorPaint;
-                if (gameEngine.settingsEngine.useMinimapAllyColors) {
+                if (replayColor >= 0) {
+                    paint = replayColor == 0 ? this.ownUnitPaint : this.enemyUnitPaint;
+                } else if (gameEngine.settingsEngine.useMinimapAllyColors) {
                     if (z) {
                         this.dynamicTeamColorPaint.b(PlayerTeam.i(playerTeamK.teamColorId));
                         paint = this.dynamicTeamColorPaint;
@@ -618,7 +631,9 @@ public class Minimap {
                     }
                 }
                 Paint paint2 = playerTeamK.teamTextPaint;
-                if (gameEngine.settingsEngine.useMinimapAllyColors) {
+                if (replayColor >= 0) {
+                    paint2 = replayColor == 0 ? this.ownBuildPreviewPaint : this.enemyBuildPreviewPaint;
+                } else if (gameEngine.settingsEngine.useMinimapAllyColors) {
                     if (z) {
                         this.dynamicTeamColorPaint.b(PlayerTeam.i(playerTeamK.teamColorId));
                         Paint paint3 = this.dynamicTeamColorPaint;

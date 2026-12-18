@@ -1,0 +1,29 @@
+{
+  "schema": "rwx-micro-case4-baselines/1",
+  "note": "与 config.json 的 evaluation.duration 同步。当前布局 v8、seed 1331、1× realtime。",
+  "seed": 1331,
+  "layoutVersion": 8,
+  "seconds": {
+    "4_1_1": 844.448,
+    "4_2_1": 335.328,
+    "4_3_1": 455.888
+  },
+  "measured": {
+    "4_1_1": [
+      844.448
+    ],
+    "4_2_1": [
+      335.328
+    ],
+    "4_3_1": [
+      455.888
+    ]
+  },
+  "defaults": {
+    "1": 844.448,
+    "2": 335.328,
+    "3": 455.888
+  },
+  "idleRatios": {},
+  "idleRatioDefaults": {}
+}
