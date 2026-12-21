@@ -4,7 +4,7 @@
 
 ## 路径与连接
 
-* 运行目录：{{RUN}}（下称 <run>）：`X:\game\RWX-multiagent\mission-001`。
+* 运行目录：{{RUN}}（下称 <run>）：`X:\game\RWX-multiagent\mission-006`。
 * 游戏已由评测方启动（客户端在跑），但**还没有开局**——开局由你执行，见「流程」。
 * 不要自己启动游戏、不要运行 gradlew、不要按进程名查找或结束进程；机器上其他 java 进程属于别的评测。
 * 所有游戏命令都通过已注册的工具 `rwx` 发出（`rwx-help` 查手册）；没有注册或找不到，请报告管理员。
@@ -13,7 +13,7 @@
 
 ## 对局配置
 
-* 关卡文件{{MISSION_FILE}}：`l040;mission_4__-__Sneak_Attack`
+* 关卡文件{{MISSION_FILE}}：`l080;mission_8__-__Downstream`
 * 收入倍率与 AI 难度已由管理员固定（默认 ×2 / medium），不要改。
 * `--name` 认 tmx 文件名（带不带 `.tmx` 都行），也认 `--list` 右边一列的显示名（例：`mission 2 - Icy Assault`；两张 demo 图带 `[demo]` 前缀）。
 * 评估档位：2（管理员固定），你无需管其含义，几乎不会影响你的评测。

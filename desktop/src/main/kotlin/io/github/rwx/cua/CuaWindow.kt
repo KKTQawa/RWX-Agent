@@ -32,6 +32,8 @@ object CuaWindow {
     fun install(options: AppOptions, host: SwingAppHost): AutoCloseable {
         val path = Path.of(requireNotNull(options.cuaConfig) { "--cua needs a config file" })
         val spec = read(path)
+        // Gameplay consumes key events as controls. Keep IME composition on the menu's text fields.
+        host.gameCanvas.enableInputMethods(false)
         pin(host, spec)
         return AutoCloseable { }
     }

@@ -31,8 +31,8 @@ rwx rwx-exit
 .\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-001 `
     -Match evaluate\CUA\match.example.json -ClientSize 1480x810 -Terminal
 
-.\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-001 `
-     -ClientSize 1480x810 -Dataset
+.\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-0015 `
+     -ClientSize 1480x810 -Dataset -Map '2p_Mainkheim_byTeoshebo'
 .\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-001 `
     -ClientSize 1480x810 -Map 'Whale_[2p]_[By Tstis]' 
 
@@ -52,7 +52,7 @@ A visible client (`-Headless:$false` or `-Window`) additionally opens a **client
 .\agent-operation\server\start-evaluation-run.ps1 -Run X:\game\RWX-multiagent\mission-001 -ListMaps -Mission
 
 # 管理员起 run：只生成 run 目录并起客户端（AI 难度 -Difficulty 默认 medium，收入 -Income 默认 ×2）
-.\agent-operation\server\start-evaluation-run.ps1 -Run X:\game\RWX-multiagent\mission-001 -Headless:$false -CommandCenterWinCondition:$true -Mission -Map 'l040;mission_4__-__Sneak_Attack'
+.\agent-operation\server\start-evaluation-run.ps1 -Run X:\game\RWX-multiagent\mission-006 -Headless:$false -CommandCenterWinCondition:$true -Mission -Map 'l080;mission_8__-__Downstream'
 
 # Agent 自己开局（启动器写好的零参数助手脚本）
 & 'X:\game\RWX-multiagent\mission-001\start-mission.ps1'
