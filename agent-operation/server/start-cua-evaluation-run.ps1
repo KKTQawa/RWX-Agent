@@ -52,6 +52,7 @@ Use the battle room's Start Game button. The external dataset recorder watches t
 .PARAMETER Dataset
 Copy start-dataset-match.ps1 to the run root. After configuring the room, run that script to start
 the match and automatically capture video, mouse, keyboard, and replay to RWX-Dataset.
+The dataset window disables its minimize and close buttons. End the match to let it close automatically.
 
 .EXAMPLE
 # 只开客户端 + 把一张图搬进 run，然后照脚本打印的命令自己开局
@@ -354,6 +355,7 @@ while ([DateTime]::UtcNow -lt $deadline) {
     Start-Sleep -Milliseconds 250
 }
 if (-not $pinned) { Write-Warning "20 秒内没有看到 RWX_CUA_WINDOW；窗口可能还在收敛，看图确认尺寸。" }
+if ($Dataset) { & (Join-Path $PSScriptRoot 'lock-cua-dataset-window.ps1') -Run $runPath }
 
 # --- 开局（只有给了 -Match 才做） -------------------------------------------
 function Send-Rwx([string[]]$Arguments, [switch]$Retry) {

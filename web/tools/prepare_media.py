@@ -1,5 +1,6 @@
 """Create browser-ready copies of the supplied recordings. Requires FFmpeg."""
 
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -23,12 +24,18 @@ RECORDINGS = [
      'description': 'Pi 与 Claude Opus 5.5 编入同一阵营（dsh4.1 工具链），联合作战对抗 Hard AI。'},
 ]
 
+OPTIMIZATION_RECORDINGS = (
+    {'id': 'iron-bucket-3-1-valley', 'source': '铁桶3.1 - Valley Arena [by uber]_1im+4VH.mp4'},
+    {'id': 'water-bucket-1-0-crossing', 'source': '水桶1.0 - Crossing Large_1im+4VH.mp4'},
+    {'id': 'water-bucket-1-0-islands', 'source': '水桶1.0 - Many Islands Large (10p)_1im+4VH.mp4'},
+)
+
 
 def run(args):
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
-def prepare(item):
+def prepare(item, *, optimization=False):
     source = RESOURCE / item['source']
     if not source.is_file():
         raise FileNotFoundError(source)
@@ -40,23 +47,33 @@ def prepare(item):
         'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', str(source)]))
     duration = float(probe['format']['duration'])
     if not video.exists():
+        picture = ['-vf', 'scale=1280:-2,fps=30', '-maxrate', '1500k', '-bufsize', '3000k'] if optimization else []
         run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', str(source),
              '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast',
-             '-crf', '24', '-pix_fmt', 'yuv420p', '-threads', '3', '-c:a', 'aac', '-b:a', '96k',
+             '-crf', '24', '-pix_fmt', 'yuv420p', '-threads', '3', *picture, '-c:a', 'aac', '-b:a', '96k',
              '-map_metadata', '-1', '-movflags', '+faststart', str(video)])
     if video.stat().st_size >= 95 * 1024 * 1024:
         raise ValueError(f'Web recording is too large for GitHub: {video.name}')
     run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', str(duration * .35),
          '-i', str(source), '-frames:v', '1', '-vf', 'scale=1280:-2', '-c:v', 'libwebp', '-quality', '86', str(poster)])
     seconds = round(duration)
+    with video.open('rb') as stream:
+        checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
     result = dict(item, video='resource/matches/' + video.name, poster='resource/posters/' + poster.name,
                   duration=duration, durationLabel=f'{seconds // 60}:{seconds % 60:02}',
-                  bytes=video.stat().st_size, sha256=hashlib.sha256(video.read_bytes()).hexdigest())
+                  bytes=video.stat().st_size, sha256=checksum)
     print(json.dumps({'id': item['id'], 'bytes': result['bytes'], 'duration': duration}), flush=True)
     return result
 
 
-if __name__ == '__main__':
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--optimization', action='store_true', help='Prepare Hard-up model recordings')
+    if parser.parse_args().optimization:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(lambda item: prepare(item, optimization=True), OPTIMIZATION_RECORDINGS))
+        return
+
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(prepare, RECORDINGS))
     (RESOURCE / 'matches.json').write_text(json.dumps(results, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -65,3 +82,7 @@ if __name__ == '__main__':
          '-vf', 'crop=1600:900:0:0,scale=1600:-2', '-c:v', 'libwebp', '-quality', '89',
          str(RESOURCE / 'posters/hero.webp')])
     print(f'Prepared all {len(results)} recordings, posters and resource/matches.json.', flush=True)
+
+
+if __name__ == '__main__':
+    main()

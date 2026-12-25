@@ -104,8 +104,23 @@ public final class AiRlHardStrategy implements AiStrategy {
     }
 
     /** Crossing Large 与 Two Sides Remake 5v5 续训入选的第 100 代 CMA 均值。 */
-    public static AiDefinition definitionIronBucketV3() {
-        return bundledDefinition(31, "rwx.ai-hardup-v4-iron-bucket-v3", "铁桶3.0", "hardupv4-iron-bucket-v3.json");
+    // public static AiDefinition definitionIronBucketV3() {
+    //     return bundledDefinition(31, "rwx.ai-hardup-v4-iron-bucket-v3", "铁桶3.0", "hardupv4-iron-bucket-v3.json");
+    // }
+
+    public static AiDefinition definitionIronBucketV30() {
+        return bundledDefinition(32, "rwx.ai-hardup-v4-iron-bucket-3-0", "Hardupv4-铁桶3.0",
+                "hardupv4-iron-bucket-3-0.json");
+    }
+
+    public static AiDefinition definitionIronBucketV31() {
+        return bundledDefinition(33, "rwx.ai-hardup-v4-iron-bucket-3-1", "Hardupv4-铁桶3.1",
+                "hardupv4-iron-bucket-3-1.json");
+    }
+
+    public static AiDefinition definitionWaterBucketV1() {
+        return bundledDefinition(34, "rwx.ai-hardup-v4-water-bucket-1-0", "Hardupv4-水桶1.0",
+                "hardupv4-water-bucket-1-0.json");
     }
 
     private static AiDefinition bundledDefinition(int code, String id, String label, String filename) {

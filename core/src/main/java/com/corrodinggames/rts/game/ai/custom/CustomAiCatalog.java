@@ -46,7 +46,10 @@ public final class CustomAiCatalog {
                 AiRlHardStrategy.definitionV4Gen79(),
                 AiRlHardStrategy.definitionV4Gen200(),
                 AiRlHardStrategy.definitionV4Gen50(),
-                AiRlHardStrategy.definitionIronBucketV3()
+                //AiRlHardStrategy.definitionIronBucketV3(),
+                AiRlHardStrategy.definitionIronBucketV30(),
+                AiRlHardStrategy.definitionIronBucketV31(),
+                AiRlHardStrategy.definitionWaterBucketV1()
         );
     }
 }

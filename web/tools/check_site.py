@@ -10,8 +10,13 @@ from urllib.parse import unquote, urlsplit
 
 
 WEB = Path(__file__).resolve().parents[1]
-PAGES = ("index.html", "results.html", "optimization.html")
-OPTIMIZATION_VIDEO = "resource/matches/iron-bucket-counterattack.mp4"
+PAGES = ("index.html", "results.html", "optimization.html", "scoring.html")
+OPTIMIZATION_VIDEOS = {
+    "iron-bucket-counterattack",
+    "iron-bucket-3-1-valley",
+    "water-bucket-1-0-crossing",
+    "water-bucket-1-0-islands",
+}
 SCORING_FILES = {"results.json", "scoring.json", "micro-results.json", "match-ids.json"}
 
 
@@ -82,7 +87,9 @@ def check_recordings(pages):
             )
 
     optimization = pages[WEB / "optimization.html"]
-    assert WEB / OPTIMIZATION_VIDEO in optimization.players, "Missing Hard-up recording"
+    expected = {WEB / "resource" / "matches" / f"{name}.mp4":
+                WEB / "resource" / "posters" / f"{name}.webp" for name in OPTIMIZATION_VIDEOS}
+    assert optimization.players == expected, "Missing Hard-up recording or poster"
 
 
 def main():

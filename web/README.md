@@ -1,6 +1,6 @@
 # RWX-Bench 网站
 
-无需前端依赖或构建工具。首页 [`index.html`](index.html) 介绍论文中的交互接口、任务与 CUA 数据集，[`results.html`](results.html) 播放完整对局和微操演示，[`optimization.html`](optimization.html) 介绍 Hard-up 的 CMA-ES 搜索及铁桶 2.5 录像。
+无需前端依赖或构建工具。首页 [`index.html`](index.html) 介绍论文中的交互接口、任务与 CUA 数据集。[`results.html`](results.html) 播放完整对局和微操演示，[`optimization.html`](optimization.html) 展示 Hard-up 的对局录像、三个模型与 125 维参数，[`scoring.html`](scoring.html) 展示 Bench 评测图。
 
 - 公开网站 [kktqawa.github.io/RWX-Agent](https://kktqawa.github.io/RWX-Agent/)
 - 汇总评测数据见 [`evaluate/report.md`](../evaluate/report.md)。评分产物和生成工具仍可在仓库内使用。
@@ -20,4 +20,5 @@ python -m http.server 4173 --bind 127.0.0.1 --directory web
 
 - 四段完整对局及其海报由 [`tools/prepare_media.py`](tools/prepare_media.py) 生成，公开播放路径见 `resource/matches.json`。
 - 四段微操演示使用 `resource/CASE*.mp4` 和 `resource/cases/` 内的海报。原录像路径同时保存在 `resource/micro-results.json`。
-- 黑盒优化页使用 `resource/matches/iron-bucket-counterattack.mp4` 和同名海报。发布视频由铁桶 2.5 源片转成 720p H.264，保留 AAC 与完整时长。准备发布资源时，单文件应小于 GitHub 的 100 MiB 限制。
+- 黑盒优化页保留铁桶 2.5 反击录像，并加入铁桶3.1 的 Valley Arena 和水桶1.0 的 Crossing Large、Many Islands Large。运行 `python -B web/tools/prepare_media.py --optimization` 生成新增录像的 720p H.264 发布版和海报。发布版保留完整时长，单文件小于 GitHub 的 100 MiB 限制。
+- Bench 评分页中的 `resource/reports/report_metrics2.png` 是 [`evaluate/report_metrics2.png`](../evaluate/report_metrics2.png) 的发布副本。原图更新后同步复制该文件。
