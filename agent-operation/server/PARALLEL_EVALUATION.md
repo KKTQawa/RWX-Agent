@@ -31,7 +31,7 @@ rwx rwx-exit
 .\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-001 `
     -Match evaluate\CUA\match.example.json -ClientSize 1480x810 -Terminal
 
-.\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-004 `
+.\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-005 `
      -ClientSize 1480x810 -Dataset -Map '6p_Grass Land_byFurkan'
 .\agent-operation\server\start-cua-evaluation-run.ps1 -Run X:\game\RWX-multiagent\cua-001 `
     -ClientSize 1480x810 -Map 'Whale_[2p]_[By Tstis]' 
