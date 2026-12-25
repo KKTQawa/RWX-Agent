@@ -29,6 +29,7 @@ import java.awt.Color
 import java.awt.Cursor
 import java.awt.Dimension
 import java.awt.FileDialog
+import java.awt.Graphics
 import java.awt.GraphicsEnvironment
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
@@ -64,8 +65,15 @@ class SwingAppHost private constructor(
             }
         }
     }
-    private val content = JLayeredPane()
     private val composeTexturePanel = ComposeTexturePanel(menuPanel)
+    // The visible heavyweight game canvas makes JLayeredPane skip the covered lightweight Compose host;
+    // refresh the native UI frame from the same paint so it keeps up with Compose content.
+    private val content = object : JLayeredPane() {
+        override fun paintChildren(g: Graphics) {
+            super.paintChildren(g)
+            composeTexturePanel.refreshNativePresentation()
+        }
+    }
     private var composeHost: DesktopComposeOverlay? = null
     private var session: AppSession? = null
     private val backInput = CanvasBackInput(

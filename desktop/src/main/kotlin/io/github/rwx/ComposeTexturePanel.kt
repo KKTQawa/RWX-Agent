@@ -52,6 +52,15 @@ internal class ComposeTexturePanel(private val panel: ComposePanel) : JPanel(Bor
         if (nativePresentation) renderUi() else super.paint(graphics)
     }
 
+    /**
+     * The visible heavyweight game canvas completely covers this lightweight panel, so Swing's
+     * obscured-sibling check skips it whenever the covering container is painted. The container
+     * calls this from that paint path so the native UI frame still follows Compose content.
+     */
+    internal fun refreshNativePresentation() {
+        if (nativePresentation) renderUi()
+    }
+
     private fun renderUi() {
         if (!isShowing || !panel.isVisible || width <= 0 || height <= 0) return
         val scale = graphicsConfiguration.defaultTransform
