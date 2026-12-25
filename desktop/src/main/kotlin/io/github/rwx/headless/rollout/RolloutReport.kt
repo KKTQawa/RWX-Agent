@@ -109,7 +109,7 @@ internal class TeamCommandCenterOutcome(private val view: MatchPerspective) {
         unit != null && unit.team in teams && unit.isLiveCommandCenterObjective()
 
     private fun findCenter(teams: List<PlayerTeam>): BaseUnit? {
-        val live = BaseUnit.bE.a()
+        val live = BaseUnit.bE.getElements()
         for (index in 0 until BaseUnit.bE.size) {
             val unit = live[index]
             if (isHeldBy(unit, teams)) return unit
@@ -131,7 +131,7 @@ internal class SampleWriter(private val spec: RolloutSpec) : AutoCloseable {
         val roster = trackedTeams()
         val live = HashMap<Int, TeamSample>()
         for (team in roster) live[team.teamId] = TeamSample()
-        val units = BaseUnit.bE.a()
+        val units = BaseUnit.bE.getElements()
         val size = BaseUnit.bE.size
         for (index in 0 until size) {
             val unit = units[index]
@@ -143,11 +143,11 @@ internal class SampleWriter(private val spec: RolloutSpec) : AutoCloseable {
             sample.shield += unit.shield
             if (unit.bI()) sample.buildings++
             if (spec.sampling?.includeUnitTypes == true) {
-                val type = unit.r().v()
+                val type = unit.getUnitType().getUnitTypeId()
                 sample.types.merge(type, 1, Int::plus)
             }
             if (includeCompletedTypes && unit.buildProgress >= 1f) {
-                sample.completedTypes.merge(unit.r().v(), 1, Int::plus)
+                sample.completedTypes.merge(unit.getUnitType().getUnitTypeId(), 1, Int::plus)
             }
         }
         for (team in roster) {
@@ -216,13 +216,13 @@ internal object ResultWriter {
     ): Map<String, Any?> {
         val buildingCosts = HashMap<Int, Long>()
         val commandCenters = HashMap<Int, Int>()
-        val liveUnits = BaseUnit.bE.a()
+        val liveUnits = BaseUnit.bE.getElements()
         for (index in 0 until BaseUnit.bE.size) {
             val unit = liveUnits[index]
             val team = unit.team ?: continue
             if (unit.isLiveCommandCenterObjective()) commandCenters.merge(team.teamId, 1, Int::plus)
             if (!unit.isAlive() || !unit.bI() || !unit.isIncludedInUnitValue()) continue
-            val cost = unit.buildPrice.b().toLong() + (unit.r().B()?.b() ?: 0)
+            val cost = unit.buildPrice.getTotalCredits().toLong() + (unit.getUnitType().getStreamingCost()?.getTotalCredits() ?: 0)
             buildingCosts.merge(team.teamId, cost, Long::plus)
         }
         PlayerTeam.refreshTeamInstances()

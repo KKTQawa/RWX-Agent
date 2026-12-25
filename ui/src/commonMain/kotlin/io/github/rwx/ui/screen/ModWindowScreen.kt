@@ -3,7 +3,6 @@ package io.github.rwx.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -13,11 +12,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.rwx.i18n.I18n
-import io.github.rwx.ui.model.ModWindowAction
+import io.github.rwx.ui.Layout
+import io.github.rwx.ui.LocalColorScheme
+import io.github.rwx.ui.Spacing
 import io.github.rwx.ui.model.ModWindowUiState
-import io.github.rwx.ui.theme.Layout
-import io.github.rwx.ui.theme.LocalColorScheme
-import io.github.rwx.ui.theme.Spacing
+import io.github.rwx.ui.style.OutlinedButton
 
 /**
  * The full-screen window a mod opened over the paused game. The mod's Compose content fills the
@@ -25,7 +24,7 @@ import io.github.rwx.ui.theme.Spacing
  * rebuilds that content from scratch, as the previous renderer did.
  */
 @Composable
-fun ModWindowScreen(state: ModWindowUiState, onAction: (ModWindowAction) -> Unit) {
+fun ModWindowScreen(state: ModWindowUiState, onClose: () -> Unit) {
     val palette = LocalColorScheme.current.palette
     val content = state.content
     val context = state.context
@@ -54,7 +53,7 @@ fun ModWindowScreen(state: ModWindowUiState, onAction: (ModWindowAction) -> Unit
                 }
             }
             OutlinedButton(
-                onClick = { onAction(ModWindowAction.Close) },
+                onClick = onClose,
                 modifier = Modifier.fillMaxWidth().heightIn(min = Layout.barMinHeight).testTag("mod-window-back"),
             ) { Text(I18n.modWindow.back()) }
         }

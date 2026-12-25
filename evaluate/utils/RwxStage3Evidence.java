@@ -98,15 +98,15 @@ final class RwxStage3Evidence {
 
     private static double property(String name,double fallback){return Double.parseDouble(System.getProperty(name,Double.toString(fallback)));}
     private static long longProperty(String name,long fallback){return Long.getLong(name,fallback);}
-    private static String type(BaseUnit unit){return unit.r().v();}
-    private static double cost(BaseUnit unit){return Math.max(0,unit.cL());}
+    private static String type(BaseUnit unit){return unit.getUnitType().getUnitTypeId();}
+    private static double cost(BaseUnit unit){return Math.max(0,unit.getCreditsPrice());}
     private String side(BaseUnit unit){return unit.team==team?"self":team.c(unit.team)?"enemy":"ally";}
-    private static boolean builder(BaseUnit unit){return BUILDERS.contains(type(unit))||unit.r().l();}
+    private static boolean builder(BaseUnit unit){return BUILDERS.contains(type(unit))||unit.getUnitType().canMove();}
 
     private long artilleryIntervalMs(){
         double ticks=0;
         List<UnitType> types=new ArrayList<>();types.add(UnitTypeEnum.artillery);types.addAll(UnitTypeEnum.ae);
-        for(UnitType candidate:types)if(candidate!=null&&ARTILLERY.contains(candidate.v()))try{
+        for(UnitType candidate:types)if(candidate!=null&&ARTILLERY.contains(candidate.getUnitTypeId()))try{
             BaseUnit prototype=BaseUnit.findTurretPosition(candidate);
             if(prototype instanceof OrderableUnit orderable)ticks=Math.max(ticks,orderable.b(0));
         }catch(RuntimeException ignored){ }
@@ -179,7 +179,7 @@ final class RwxStage3Evidence {
         // offline scorer apply its own minimum idle duration.
         if(now>=nextIdleScan){scanIdle(now);nextIdleScan=now+IDLE_SCAN_MS;}
         for(Iterator<Map.Entry<Long,Ambush>> it=ambushes.entrySet().iterator();it.hasNext();){
-            Map.Entry<Long,Ambush> entry=it.next();BaseUnit unit=GameObject.a(entry.getKey(),true);
+            Map.Entry<Long,Ambush> entry=it.next();BaseUnit unit=GameObject.getUnitById(entry.getKey(), true);
             if(unit==null||unit.isDead||unit.isDestroyed){writeAmbush(entry.getValue(),"DEATH",true);it.remove();}
             else if(!idleForAmbush(unit)){writeAmbush(entry.getValue(),"ACTION",false);it.remove();}
         }

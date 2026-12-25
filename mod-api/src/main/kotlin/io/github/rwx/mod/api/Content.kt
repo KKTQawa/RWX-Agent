@@ -4,10 +4,15 @@ import kotlin.collections.Map
 
 interface Map {
     fun info(): MapInfo?
+    fun objects(): List<MapObjectData> = emptyList()
+    fun properties(): kotlin.collections.Map<String, String> = emptyMap()
+    fun updateGameModeMap(data: GameModeMapData) {
+        error("Map editing is not available")
+    }
     fun tileAt(x: Int, y: Int): TerrainTile?
     fun addOverlay(x: Int, y: Int, binding: TerrainOverlayBinding)
-    fun removeOverlay(x: Int, y: Int, rendererId: RendererId)
-    fun overlayAt(x: Int, y: Int, rendererId: RendererId): TerrainOverlayBinding?
+    fun removeOverlay(x: Int, y: Int, rendererId: String)
+    fun overlayAt(x: Int, y: Int, rendererId: String): TerrainOverlayBinding?
     fun overlaysAt(x: Int, y: Int): List<TerrainOverlayBinding>
     fun registerMap(definition: MapDefinition)
     fun registerTileset(definition: TilesetDefinition)
@@ -16,32 +21,35 @@ interface Map {
 data class MapDefinition(
     val id: String,
     val name: LocalizedText,
-    val file: ResourcePath,
-    val preview: ResourcePath? = null,
+    val file: String,
+    val preview: String? = null,
     val tags: Set<String> = emptySet()
 )
 
 data class TilesetDefinition(
     val id: String,
-    val image: ResourcePath,
+    val image: String,
     val properties: MutableMap<String, Any?> = mutableMapOf()
 )
 
 interface Rule {
-    fun registerAiProfile(definition: AiProfileDefinition)
     fun registerGameMode(definition: GameModeDefinition)
-    fun setGlobalRule(key: String, value: Any?)
-}
+    fun registerEditorAction(definition: EditorActionDefinition) {
+        error("Editor actions are not available")
+    }
 
-data class AiProfileDefinition(
-    val id: String,
-    val properties: MutableMap<String, Any?> = mutableMapOf()
-)
+    fun activeGameMode(): GameMode? = null
+    fun ensureEditorGameMode(id: String): GameMode = error("Game mode editing is not available")
+}
 
 data class GameModeDefinition(
     val id: String,
     val displayName: LocalizedText,
-    val properties: MutableMap<String, Any?> = mutableMapOf()
+    val properties: MutableMap<String, Any?> = mutableMapOf(),
+    val objectTypes: Set<String> = emptySet(),
+    val mapPropertyKeys: Set<String> = emptySet(),
+    val features: Set<String> = emptySet(),
+    val factory: GameModeFactory,
 )
 
 interface Localization {
@@ -50,7 +58,7 @@ interface Localization {
 }
 
 interface Audio {
-    fun registerSound(id: String, file: ResourcePath, properties: kotlin.collections.Map<String, Any?> = emptyMap())
-    fun registerMusic(id: String, file: ResourcePath, properties: Map<String, Any?> = emptyMap())
+    fun registerSound(id: String, file: String, properties: kotlin.collections.Map<String, Any?> = emptyMap())
+    fun registerMusic(id: String, file: String, properties: Map<String, Any?> = emptyMap())
     fun playSound(id: String, x: Float? = null, y: Float? = null, volume: Float = 1f)
 }

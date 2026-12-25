@@ -252,7 +252,7 @@ public class AiBuildingScoreTable {
      */
     public float score(Env env, UnitType type, boolean custom, int count, int assign, int airCount) {
         float f2 = EXCLUDED;
-        if (type.p() && !custom) {
+        if (type.placeOnlyOnResourcePool() && !custom) {
             if (env.hasResource() && Utility.getRandomIntInRange(0, RESOURCE_ROLL_MAX) < RESOURCE_ROLL_BELOW) {
                 if (count == 0) {
                     f2 = env.credits < EXTRACTOR_LOW_CREDITS ? extractorFirst : EXTRACTOR_RICH;
@@ -341,7 +341,7 @@ public class AiBuildingScoreTable {
             if (fabricatorSurplusMaxPerBase > 0 && count < fabricatorSurplusMaxPerBase
                     && env.tick >= FABRICATOR_SURPLUS_START_TICK
                     && env.credits >= Math.round(fabricatorNext * FABRICATOR_CREDITS_SCALE)
-                    && !config.disableUse && config == CustomUnitConfig.c(UnitTypeEnum.fabricator)) {
+                    && !config.disableUse && config == CustomUnitConfig.getUnitTypeOverride(UnitTypeEnum.fabricator)) {
                 f2 = Math.max(f2, fabricatorFirst);
                 if (env.credits > EXPERIMENTAL_MIN_CREDITS && (env.hardOrAbove || env.experimentalLandFactory)) {
                     f2 = Math.min(f2, experimentalFirst - 0.005f);

@@ -31,7 +31,7 @@ class RwxDefinitionPreviewTest {
 
         previousUnitTypes = UnitTypeEnum.ae
         UnitTypeEnum.ae = ArrayList(UnitTypeEnum.values().toList())
-        UnitTypeEnum.values().forEach { type -> runCatching { type.h() } }
+        UnitTypeEnum.values().forEach { type -> runCatching { type.rebuildActionLists() } }
     }
 
     @AfterTest

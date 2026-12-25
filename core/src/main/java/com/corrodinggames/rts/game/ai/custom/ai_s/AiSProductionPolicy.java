@@ -260,7 +260,7 @@ final class AiSProductionPolicy {
         return false;
     }
     private static int upgradedCount(List<OrderableUnit> units, UnitType type) {
-        int result = 0; for (OrderableUnit unit : units) if (unit.r() == type && unit.getUpgradeLevel() >= 2) result++; return result;
+        int result = 0; for (OrderableUnit unit : units) if (unit.getUnitType() == type && unit.getUpgradeLevel() >= 2) result++; return result;
     }
     private static <T> T rollStrategy(T a, T b) { return Utility.getRandomIntInRange(0, 1) == 0 ? a : b; }
     private static <T> T weightedStrategy(Object... parts) {

@@ -31,7 +31,7 @@ final class RepairRule implements AiAutomateRule {
         float radius = config.radius == null ? 220f : config.radius;
         int eligible = 0;
         for (OrderableUnit unit : runtime.friends()) {
-            if (unit.isDead || unit.r().isBuildingUnit()) continue;
+            if (unit.isDead || unit.getUnitType().isBuildingUnit()) continue;
             if (!unit.canExecuteMovementCommands()) continue;
             AiAutomate.Visit visit = runtime.visit(unit, id(), true);
             if (!visit.ready) continue;
@@ -97,7 +97,7 @@ final class AssistBuildRule implements AiAutomateRule {
         float radius = config.radius == null ? 220f : config.radius;
         int eligible = 0;
         for (OrderableUnit unit : runtime.friends()) {
-            if (unit.isDead || unit.r().isBuildingUnit()) continue;
+            if (unit.isDead || unit.getUnitType().isBuildingUnit()) continue;
             if (!unit.canExecuteMovementCommands()) continue;
             AiAutomate.Visit visit = runtime.visit(unit, id(), true);
             if (!visit.ready) continue;
@@ -280,7 +280,7 @@ final class IdleAlertRule implements AiAutomateRule {
         int idleUnits = 0;
         for (OrderableUnit unit : runtime.friends()) {
             if (unit.isDead || unit.buildProgress < 1f) continue;
-            if (unit.r().isBuildingUnit()) {
+            if (unit.getUnitType().isBuildingUnit()) {
                 if (!(unit instanceof FactoryQueueInterface)) continue;
                 if (!((FactoryQueueInterface) unit).dy()) continue;
                 if (!runtime.cooled(unit.objectId, id())) continue;

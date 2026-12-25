@@ -41,11 +41,12 @@ public class UnitEventManager {
         if (!observers.isEmpty()) observe(listener -> listener.info(unit, related, phase));
     }
 
-    public void a(BaseUnit baseUnit, BaseUnit baseUnit2) {
+    /* JADX INFO: renamed from: a */
+    public void notifyUnitKilled(BaseUnit baseUnit, BaseUnit baseUnit2) {
         if (this.a.size > 0) {
             Iterator it = this.a.iterator();
             while (it.hasNext()) {
-                ((UnitEventListener) it.next()).a(baseUnit, baseUnit2, null);
+                ((UnitEventListener) it.next()).onUnitKilled(baseUnit, baseUnit2, null);
             }
         }
     }

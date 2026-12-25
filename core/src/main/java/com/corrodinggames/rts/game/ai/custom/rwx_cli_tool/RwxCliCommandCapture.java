@@ -122,7 +122,7 @@ final class RwxCliCommandCapture implements AutoCloseable {
         if (engine == null || engine == attachedEngine) return;
         synchronized (engine.gameStateLock) {
             if (closed) return;
-            engine.recurringGameThreadTasks.a(() -> {
+            engine.recurringGameThreadTasks.addTask(() -> {
                 try {
                     observeGame(engine);
                 } catch (RuntimeException error) {

@@ -108,11 +108,11 @@ final class AiSBuildingPolicy {
         int attempts = laser ? 20 : 1;
         for (int attempt = 0; attempt < attempts; attempt++) {
             PointF spot = laser ? base.getRandomPointInside()
-                    : type.p() ? base.findClosestResource() : base.findBuildLocation(type);
+                    : type.placeOnlyOnResourcePool() ? base.findClosestResource() : base.findBuildLocation(type);
             if (spot == null || !context.canPlaceBuilding(type, spot.x, spot.y)) continue;
             if (laser && !validLaserCoverage(units, spot, coverageRange(type))) continue;
             if (type == UnitTypeEnum.seaFactory
-                    && GameViewUtils.c(spot.x, spot.y, UnitMovementType.WATER) < 3000) continue;
+                    && GameViewUtils.getGroupSize(spot.x, spot.y, UnitMovementType.WATER) < 3000) continue;
             OrderableUnit builder = base.findBuilderForBuilding(type, spot.x, spot.y);
             if (builder != null && context.orders().tryBuildBuilding(type, spot.x, spot.y, builder)) {
                 return new PendingBuild(type, builder.objectId, spot.x, spot.y, now);
@@ -127,7 +127,7 @@ final class AiSBuildingPolicy {
         for (OrderableUnit unit : units) {
             if (!inside(unit.posX, unit.posY, spot, range)) continue;
             if (AiPlacement.isOreBuilding(unit)) ores++;
-            if (AiPlacement.isDefenceTower(unit)) { towers++; towerTypes.add(unit.r()); }
+            if (AiPlacement.isDefenceTower(unit)) { towers++; towerTypes.add(unit.getUnitType()); }
             if (AiPlacement.isLaserDefence(unit)) lasers++;
         }
         return ores >= 1 && lasers <= 3 && (towerTypes.size() >= 3 || towers >= 5);
@@ -173,7 +173,7 @@ final class AiSBuildingPolicy {
     private static int countLevelOneFactories(BaseZone base, List<OrderableUnit> units, UnitType type) {
         int result = 0;
         for (OrderableUnit unit : units) {
-            if (unit.r() == type && unit.getUpgradeLevel() == 1
+            if (unit.getUnitType() == type && unit.getUpgradeLevel() == 1
                     && inside(unit.posX, unit.posY, base.posX, base.posY, base.radius)) result++;
         }
         return result;
@@ -182,7 +182,7 @@ final class AiSBuildingPolicy {
     private static int countLevelOneFactories(List<OrderableUnit> units, UnitType type) {
         int result = 0;
         for (OrderableUnit unit : units) {
-            if (unit.r() == type && unit.getUpgradeLevel() == 1) result++;
+            if (unit.getUnitType() == type && unit.getUpgradeLevel() == 1) result++;
         }
         return result;
     }
@@ -190,7 +190,7 @@ final class AiSBuildingPolicy {
     private static int countFactories(List<OrderableUnit> units, UnitType type) {
         int result = 0;
         for (OrderableUnit unit : units) {
-            if (unit.r() == type) result++;
+            if (unit.getUnitType() == type) result++;
         }
         return result;
     }
@@ -210,7 +210,7 @@ final class AiSBuildingPolicy {
             boolean placed = false;
             OrderableUnit builder = null;
             for (OrderableUnit unit : units) {
-                if (unit.r() == pending.type && inside(unit.posX, unit.posY, pending.x, pending.y, 32f)) {
+                if (unit.getUnitType() == pending.type && inside(unit.posX, unit.posY, pending.x, pending.y, 32f)) {
                     placed = true;
                     break;
                 }
@@ -241,7 +241,7 @@ final class AiSBuildingPolicy {
         if (type == null) return;
         float x = order.getTargetX(), y = order.getTargetY();
         for (OrderableUnit unit : units) {
-            if (unit.r() == type && inside(unit.posX, unit.posY, x, y, 32f)) return;
+            if (unit.getUnitType() == type && inside(unit.posX, unit.posY, x, y, 32f)) return;
         }
         for (PendingBuild pending : pendingBuilds) {
             if (pending.builderId == builder.objectId && pending.type == type
@@ -289,7 +289,7 @@ final class AiSBuildingPolicy {
     private static int countUpgradedFactories(List<OrderableUnit> units, UnitType type) {
         int count = 0;
         for (OrderableUnit unit : units) {
-            if (unit.r() == type && unit.buildProgress >= 1.0f && unit.getUpgradeLevel() >= 2) count++;
+            if (unit.getUnitType() == type && unit.buildProgress >= 1.0f && unit.getUpgradeLevel() >= 2) count++;
         }
         return count;
     }
@@ -297,7 +297,7 @@ final class AiSBuildingPolicy {
     private static int countCompletedFactories(List<OrderableUnit> units, UnitType type) {
         int count = 0;
         for (OrderableUnit unit : units) {
-            if (unit.r() == type && unit.buildProgress >= 1.0f) count++;
+            if (unit.getUnitType() == type && unit.buildProgress >= 1.0f) count++;
         }
         return count;
     }

@@ -2,27 +2,28 @@ package io.github.rwx.skia
 
 import com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime
 import com.corrodinggames.rts.gameFramework.GameEngine
+import com.corrodinggames.rts.gameFramework.ui.clearDesktopInputState
 import com.corrodinggames.rts.gameFramework.ReplayEngine
 import io.github.rwx.DesktopRenderBackend
 import io.github.rwx.PlatformStorage
-import io.github.rwx.app.launchOnIO
+import io.github.rwx.desktopGameScale
+import io.github.rwx.scaledGameViewport
+import io.github.rwx.geometry.Point
+import io.github.rwx.session.launchOnIO
 import io.github.rwx.bench.BenchFrameProbe
 import io.github.rwx.geometry.Rect
+import io.github.rwx.geometry.Viewport
 import io.github.rwx.input.MultiTouchPointerState
 import io.github.rwx.logger
 import io.github.rwx.platform.CoreGameView
 import io.github.rwx.render.RenderBackend
 import io.github.rwx.render.SkiaGraphicsEngine
 import io.github.rwx.render.canvas.Paint
-import io.github.rwx.render.frame.GameFrame
-import io.github.rwx.render.frame.GameViewport
-import io.github.rwx.session.GameSession
-import io.github.rwx.session.GameSessionRendererProfile
 import io.github.rwx.session.BattleRoomLaunchConfig
-import io.github.rwx.session.MapSnapshot
+import io.github.rwx.session.GameSession
 import io.github.rwx.session.hasActiveStartedGameConnection
-import io.github.rwx.ui.BattleRoomUiBridge
-import io.github.rwx.ui.InGameMenuController
+import io.github.rwx.session.BattleRoomRuntime
+import io.github.rwx.session.GameMenuController
 import org.jetbrains.skia.Canvas
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
@@ -45,11 +46,21 @@ class SkiaGameSession(
 
     @Volatile
     private var coordinateScale: Float = 1f
+    @Volatile
+    private var surfaceScale: Float = 1f
     override val inputCoordinateScale: Float
-        get() = coordinateScale
+        get() = coordinateScale / surfaceScale
 
     fun setInputCoordinateScale(scale: Float) {
         if (!closed.get() && scale.isFinite() && scale > 0f) coordinateScale = scale
+    }
+
+    fun setInputActive(active: Boolean) {
+        if (!closed.get() && view.setInputActive(active) && !active) clearInputState()
+    }
+
+    fun setPointerInside(inside: Boolean) {
+        if (!closed.get()) view.setPointerInside(inside)
     }
 
     @Volatile
@@ -68,13 +79,6 @@ class SkiaGameSession(
 
     init {
         GameEngine.guiPresent = true
-        configureRendererProfile(
-            GameSessionRendererProfile(
-                usesFrameCommandRendering = false,
-                canStartNewSessionInPlace = true,
-                usesNativeSurfaceForResumeBackground = false,
-            )
-        )
         if (registerShutdownHook) {
             Runtime.getRuntime().addShutdownHook(
                 Thread({ runCatching { close() } }, "skia-session-shutdown")
@@ -83,12 +87,12 @@ class SkiaGameSession(
     }
 
     fun renderInto(canvas: Canvas, width: Int, height: Int, deltaSeconds: Float) {
-        if (closed.get() || isEngineBusyForUiReads() || linkedInputBlocked) return
+        if (closed.get() || isEngineBusyForUiReads()) return
         val probeOn = frameProbe.isEnabled
         val startNanos = if (probeOn) System.nanoTime() else 0L
         synchronized(gameLock) {
             if (closed.get() || isEngineBusyForUiReads()) return
-            val viewport = GameViewport(width.coerceAtLeast(1), height.coerceAtLeast(1))
+            val viewport = Viewport(width.coerceAtLeast(1), height.coerceAtLeast(1))
             lastViewport = viewport
             val engine = ensureStarted(viewport)
             applyViewport(engine, viewport)
@@ -103,16 +107,12 @@ class SkiaGameSession(
                     .renderPendingRedraws(LAYER_REDRAW_BUDGET_MS)
             }
             runCatching {
-                if (hidden) {
-                    graphics.render(canvas, viewport.width, viewport.height) {
+                graphics.render(canvas, viewport.width, viewport.height) {
+                    if (hidden) {
                         it.a(Rect(0, 0, viewport.width, viewport.height), hiddenFill)
-                    }
-                } else if (paused) {
-                    graphics.render(canvas, viewport.width, viewport.height) {
+                    } else if (paused) {
                         (engine as com.corrodinggames.rts.game.GameLogic).drawWorldOnlyThreadSafe(0f)
-                    }
-                } else {
-                    graphics.render(canvas, viewport.width, viewport.height) {
+                    } else {
                         runGameLoop(engine, deltaSeconds)
                     }
                 }
@@ -122,32 +122,29 @@ class SkiaGameSession(
                     logger.warn(error) { "Skia frame render failed; skipping frame" }
                 }
             }
-            lastFrame = GameFrame(viewport, emptyList())
         }
         if (probeOn) frameProbe.frame(System.nanoTime() - startNanos)
     }
 
     override fun updateFrame(
-        viewport: GameViewport,
+        viewport: Viewport,
         deltaSeconds: Float,
         drainVisibleLayerBuffers: Boolean,
-    ): GameFrame {
-        if (closed.get() || isEngineBusyForUiReads()) return lastFrame
+    ) {
+        if (closed.get() || isEngineBusyForUiReads()) return
         synchronized(gameLock) {
-            if (closed.get() || isEngineBusyForUiReads()) return lastFrame
+            if (closed.get() || isEngineBusyForUiReads()) return
             val resolved = viewport.takeIf { it.width > 0 && it.height > 0 }
-                ?: GameViewport(1280, 720)
+                ?: Viewport(1280, 720)
             lastViewport = resolved
             val engine = ensureStarted(resolved)
             applyViewport(engine, resolved)
             loadPendingMap(engine)
             drainInput(engine)
-            lastFrame = GameFrame(resolved, emptyList())
-            return lastFrame
         }
     }
 
-    override fun adoptStartedGameFromEngine(viewport: GameViewport): Boolean {
+    override fun adoptStartedGameFromEngine(viewport: Viewport): Boolean {
         return !(closed.get() || isEngineBusyForUiReads()) && synchronized(gameLock) {
             if (closed.get() || isEngineBusyForUiReads()) return@synchronized false
             val engine = gameEngine ?: GameEngine.getInstance() ?: return@synchronized false
@@ -157,17 +154,16 @@ class SkiaGameSession(
             gameEngine = engine
             applyViewport(engine, viewport)
 
-            BattleRoomUiBridge.setupGame()
+            BattleRoomRuntime.setupGame()
             if (!engine.hasLoadedLevel || engine.networkEngine?.hasActiveStartedGameConnection() != true) {
                 return@synchronized false
             }
-            val activeMapPath = linkedViewedMapPath ?: startedSkiaMapPath(engine) ?: return@synchronized false
+            val activeMapPath = startedSkiaMapPath(engine) ?: return@synchronized false
 
             updateLoadState {
                 it.copy(
                     mapLoadGeneration = it.mapLoadGeneration + 1,
                     pendingMapPath = null,
-                    pendingMapSnapshot = null,
                     pendingRendererBattleRoomConfig = null,
                     asyncMapLoadPath = null,
                     asyncMapLoadInProgress = false,
@@ -183,18 +179,17 @@ class SkiaGameSession(
         }
     }
 
-    override fun currentFrame(): GameFrame = lastFrame
-
     override fun canResume(): Boolean = !closed.get() && super.canResume()
+
 
     override fun isMapLoaded(mapPath: String?): Boolean = !closed.get() && super.isMapLoaded(mapPath)
 
-    override fun preload(viewport: GameViewport): GameEngine {
+    override fun preload(viewport: Viewport): GameEngine {
         check(!closed.get()) { "Game session is closed" }
         return super.preload(viewport)
     }
 
-    override fun prepareEngineAsync(viewport: GameViewport) {
+    override fun prepareEngineAsync(viewport: Viewport) {
         if (!closed.get()) super.prepareEngineAsync(viewport)
     }
 
@@ -202,27 +197,19 @@ class SkiaGameSession(
         if (!closed.get()) super.requestMap(mapPath)
     }
 
-    override fun requestMapSnapshot(snapshot: MapSnapshot) {
-        if (!closed.get()) super.requestMapSnapshot(snapshot)
-    }
-
-    override fun prepareMapAsync(mapPath: String?, viewport: GameViewport) {
+    override fun prepareMapAsync(mapPath: String?, viewport: Viewport) {
         if (!closed.get()) super.prepareMapAsync(mapPath, viewport)
     }
 
-    override fun prepareSavedGameAsync(saveName: String, viewport: GameViewport) {
+    override fun prepareSavedGameAsync(saveName: String, viewport: Viewport) {
         if (!closed.get()) super.prepareSavedGameAsync(saveName, viewport)
     }
 
-    override fun prepareMapSnapshotAsync(snapshot: MapSnapshot, viewport: GameViewport) {
-        if (!closed.get()) super.prepareMapSnapshotAsync(snapshot, viewport)
-    }
-
-    override fun prepareReplayAsync(replayName: String, viewport: GameViewport) {
+    override fun prepareReplayAsync(replayName: String, viewport: Viewport) {
         if (!closed.get()) super.prepareReplayAsync(replayName, viewport)
     }
 
-    override fun prepareBattleRoomAsync(config: BattleRoomLaunchConfig, viewport: GameViewport) {
+    override fun prepareBattleRoomAsync(config: BattleRoomLaunchConfig, viewport: Viewport) {
         if (!closed.get()) super.prepareBattleRoomAsync(config, viewport)
     }
 
@@ -233,10 +220,9 @@ class SkiaGameSession(
         }
     }
 
-    override fun loadPendingMapNow(): GameFrame =
-        updateFrame(lastViewport, 0f)
+    override fun loadPendingMapNow() = updateFrame(lastViewport, 0f)
 
-    override fun prepareMenuBackgroundAsync(viewport: GameViewport) {
+    override fun prepareMenuBackgroundAsync(viewport: Viewport) {
         if (closed.get()) return
         val state = loadState
         if (state.menuBackgroundActive) return
@@ -256,37 +242,44 @@ class SkiaGameSession(
             }
         }
         val issuedGeneration = generation ?: return
-        lastFrame = GameFrame(viewport, emptyList())
         logger.info { "Preparing desktop-skia menu background asynchronously" }
         launchOnIO("desktop-skia-menu-background-loader") {
             loadMenuBackgroundInBackground(viewport, issuedGeneration)
         }
     }
 
-    override fun ensureStarted(viewport: GameViewport): GameEngine {
+    override fun ensureStarted(viewport: Viewport): GameEngine {
         check(!closed.get()) { "Game session is closed" }
         synchronized(gameLock) {
             check(!closed.get()) { "Game session is closed" }
             activeEngineLocked()?.let { return it }
             val resolved = viewport.takeIf { it.width > 0 && it.height > 0 }
-                ?: GameViewport(1280, 720)
+                ?: Viewport(1280, 720)
             return ensureRendererEngine(resolved, graphics, view, null)
         }
     }
 
-    override fun applyViewport(engine: GameEngine, viewport: GameViewport) {
+    override fun applyViewport(engine: GameEngine, viewport: Viewport) {
         check(!closed.get()) { "Game session is closed" }
         val width = viewport.width.coerceAtLeast(1)
         val height = viewport.height.coerceAtLeast(1)
-        lastViewport = GameViewport(width, height)
-        engine.updateWindowResolution(width, height)
+        lastViewport = Viewport(width, height)
+        val scale = desktopGameScale(
+            (width / coordinateScale).toInt(),
+            (height / coordinateScale).toInt(),
+            engine.settingsEngine.uiRenderScale,
+        ) * coordinateScale
+        surfaceScale = scale
+        val gameViewport = scaledGameViewport(width, height, scale)
+        GameEngine.screenSize = Point(gameViewport.width, gameViewport.height)
+        engine.updateWindowResolution(gameViewport.width, gameViewport.height, scale)
         graphics.a(width, height)
         view.onSizeChanged()
     }
 
     override fun setGameVisible(
         visible: Boolean,
-        viewport: GameViewport,
+        viewport: Viewport,
         uiOverlay: Boolean,
         pausedBackground: Boolean,
     ) {
@@ -301,25 +294,25 @@ class SkiaGameSession(
     override fun submitPointer(screenX: Float, screenY: Float, isDown: Boolean, pointerId: Int) {
         input.submit(
             SkiaGameInputQueue.Event.Pointer(screenX, screenY, isDown, pointerId),
-            isEngineBusyForUiReads() || linkedInputBlocked
+            isEngineBusyForUiReads()
         )
     }
 
     override fun movePointer(screenX: Float, screenY: Float) {
-        input.submit(SkiaGameInputQueue.Event.Move(screenX, screenY), isEngineBusyForUiReads() || linkedInputBlocked)
+        input.submit(SkiaGameInputQueue.Event.Move(screenX, screenY), isEngineBusyForUiReads())
     }
 
     override fun submitKey(androidKeyCode: Int, isDown: Boolean) {
         input.submit(
             SkiaGameInputQueue.Event.Key(androidKeyCode, isDown),
-            isEngineBusyForUiReads() || linkedInputBlocked
+            isEngineBusyForUiReads()
         )
     }
 
     override fun submitMouseWheel(amount: Int) {
         if (amount != 0) input.submit(
             SkiaGameInputQueue.Event.Wheel(amount),
-            isEngineBusyForUiReads() || linkedInputBlocked
+            isEngineBusyForUiReads()
         )
     }
 
@@ -342,8 +335,9 @@ class SkiaGameSession(
                     }
                 is SkiaGameInputQueue.Event.Wheel -> engine.queueMouseWheelDelta(event.amount)
                 SkiaGameInputQueue.Event.Reset -> {
-                    view.submitPointer(0f, 0f, false, -1)
+                    view.clearInputState()
                     engine.clearInputState()
+                    engine.gameUI?.clearDesktopInputState()
                 }
             }
         }
@@ -358,23 +352,22 @@ class SkiaGameSession(
                 SessionLoadState(mapLoadGeneration = it.mapLoadGeneration + 1)
             }
             input.close()
-            view.submitPointer(0f, 0f, false, -1)
+            view.clearInputState()
             view.stopRender()
             gameEngine?.clearInputState()
-            lastFrame = GameFrame(lastViewport, emptyList())
             runCatching { graphics.close() }
                 .onFailure { error -> logger.warn(error) { "Failed to close the Skia graphics engine" } }
         }
     }
 
-    private fun loadMenuBackgroundInBackground(requestedViewport: GameViewport, generation: Long) {
+    private fun loadMenuBackgroundInBackground(requestedViewport: Viewport, generation: Long) {
         val startedAt = System.nanoTime()
         var loadedCurrentRequest = false
         runCatching {
             synchronized(gameLock) {
                 if (closed.get() || generation != loadState.mapLoadGeneration) return@synchronized
                 val viewport = requestedViewport.takeIf { it.width > 0 && it.height > 0 }
-                    ?: GameViewport(1280, 720)
+                    ?: Viewport(1280, 720)
                 lastViewport = viewport
                 val engine = ensureStarted(viewport)
                 applyViewport(engine, viewport)
@@ -436,14 +429,28 @@ class SkiaGameSession(
         if (!engine.hasLoadedLevel || engine.tileMap == null) return false
         if (engine.isMenuBackgroundMap) return false
         if (engine.isNetworkGameActive()) return false
-        return pausedBackground || engine.gameSpeed == 0f || engine.isPaused || engine.isStopped
+        return pausedBackground || engine.isPaused || engine.isStopped
     }
 
     private class SkiaCoreGameView(
-        private val menuController: InGameMenuController,
+        private val menuController: GameMenuController,
     ) : CoreGameView {
         private val pointerState = MultiTouchPointerState()
         private var rendering = true
+        @Volatile
+        private var inputActive = false
+        @Volatile
+        private var pointerInside = true
+
+        fun setPointerInside(inside: Boolean) {
+            pointerInside = inside
+        }
+
+        fun setInputActive(active: Boolean): Boolean {
+            val changed = inputActive != active
+            inputActive = active
+            return changed
+        }
 
         fun submitPointer(screenX: Float, screenY: Float, isDown: Boolean, pointerId: Int) {
             pointerState.processEvent(screenX, screenY, isDown, pointerId)
@@ -451,6 +458,11 @@ class SkiaGameSession(
 
         fun movePointer(screenX: Float, screenY: Float) {
             pointerState.setStart(screenX, screenY)
+        }
+
+        fun clearInputState() {
+            pointerState.processEvent(pointerState.x[0], pointerState.y[0], false, -1)
+            pointerState.updateState()
         }
 
         override fun pause() {
@@ -461,9 +473,9 @@ class SkiaGameSession(
 
         override fun isContinuousRendering(): Boolean = true
 
-        override fun isRendering(): Boolean = rendering
+        override fun isRendering(): Boolean = rendering && inputActive && pointerInside
 
-        override fun getInGameMenuController(): InGameMenuController = menuController
+        override fun getInGameMenuController(): GameMenuController = menuController
 
         override fun onResume() {
             rendering = true

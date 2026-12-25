@@ -22,14 +22,14 @@ class AssistCounterRuleTest {
     private open class Soldier : Artillery(true) {
         var visible = true
         var airborne = false
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
         override fun d(target: BaseUnit?) = visible
         override fun i() = airborne
         override fun canAttackFlyingUnits() = false
         override fun a(i: Int, target: BaseUnit?, ignoreRange: Boolean, extra: Boolean) = true
     }
     private class Worker : BuilderUnit(true) {
-        override fun d(team: PlayerTeam?) = true
+        override fun isVisibleToTeam(team: PlayerTeam?) = true
     }
     private class Building : Soldier() {
         override fun bI() = true

@@ -127,7 +127,7 @@ public final class Case4Session extends AbstractCaseSession {
             BaseUnit victim=null;
             for(BaseUnit unit:BaseUnit.bE)if(unit!=null&&unit.objectId==target)victim=unit;
             // Hidden and absent targets answer identically, so an error cannot probe enemy positions.
-            if(victim==null||!MicroRuntime.alive(victim)||!victim.d(engine.playerTeam))
+            if(victim==null||!MicroRuntime.alive(victim)||!victim.isVisibleToTeam(engine.playerTeam))
                 throw new IllegalArgumentException("invalid_request: target_not_visible");
             i.target=victim.objectId;
             var nativeCommand=engine.commandController.newCommandForTeam(actors.get(0).team);
@@ -162,10 +162,10 @@ public final class Case4Session extends AbstractCaseSession {
     public void damage(BaseUnit victim,BaseUnit attacker,float healthBefore,float shieldBefore) {
         if(!run.phase.equals("running"))return;
         Map<String,Object> row=map("victim",victim.objectId,"attacker",attacker==null?null:attacker.objectId,
-                "attackerType",attacker==null||attacker.r()==null?null:attacker.r().v(),
+                "attackerType",attacker==null||attacker.getUnitType()==null?null:attacker.getUnitType().getUnitTypeId(),
                 "hpBefore",healthBefore,"hpAfter",victim.currentHealth,"delta",victim.currentHealth-healthBefore,
                 "shieldBefore",shieldBefore,"shieldAfter",victim.shield,
-                "x",victim.posX,"y",victim.posY,"victimType",victim.r()==null?null:victim.r().v());
+                "x",victim.posX,"y",victim.posY,"victimType",victim.getUnitType()==null?null:victim.getUnitType().getUnitTypeId());
         if(turrets.containsKey(victim.objectId))emit(turretDamage,row);
         else if(tanks.containsKey(victim.objectId))emit(unitDamage,row);
     }
@@ -179,7 +179,7 @@ public final class Case4Session extends AbstractCaseSession {
             boolean alive=MicroRuntime.alive(turret);
             Float last=turretHp.put(entry.getKey(),alive?turret.currentHealth:0f);
             if(last!=null&&last>0&&!alive)
-                emit(turretDestroyed,map("turretId",entry.getKey(),"turretType",turret.r()==null?null:turret.r().v(),
+                emit(turretDestroyed,map("turretId",entry.getKey(),"turretType",turret.getUnitType()==null?null:turret.getUnitType().getUnitTypeId(),
                         "x",turret.posX,"y",turret.posY,"tanks",snapshot()));
         }
         long now=engine.gameTimeMillis;

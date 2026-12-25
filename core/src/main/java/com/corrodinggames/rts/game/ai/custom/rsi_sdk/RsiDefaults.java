@@ -30,7 +30,7 @@ final class RsiDefaults {
                 boolean proposed = false;
                 for (Action action : builder.actions()) {
                     var type = action.product() == null ? null : world.types.get(action.product());
-                    if (action.ready() && action.kind() == ActionKind.BUILD && type != null && type.p()) {
+                    if (action.ready() && action.kind() == ActionKind.BUILD && type != null && type.placeOnlyOnResourcePool()) {
                         result.add(Order.build(builder.id(), action.product(), ore));
                         proposed = true;
                     }

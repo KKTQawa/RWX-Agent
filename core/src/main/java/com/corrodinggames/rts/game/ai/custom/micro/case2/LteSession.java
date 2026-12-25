@@ -54,7 +54,7 @@ public final class LteSession implements MicroSession {
         lastIncome=initialIncome=income();incomeAnchor(0,List.of("initial"),List.of());
     }
     public Map<String,Object> stamp(){return map("tick",engine.currentTick,"gameMs",engine.gameTimeMillis,"wallMs",run.wall());}
-    public double income(){PlayerTeam t=builder.team;return t.b(Resource.D)-t.getResourceDrainRate(Resource.D);}
+    public double income(){PlayerTeam t=builder.team;return t.b(Resource.CREDITS)-t.getResourceDrainRate(Resource.CREDITS);}
     public void requestFinished(MicroRuntime.Request q,boolean error,String status) {
         if(q.kind.equals("B")&&error)emit(map("kind","instruction","requestId",q.seq,"event","rejected","reason",status));
     }
@@ -158,7 +158,7 @@ public final class LteSession implements MicroSession {
         Instruction i=permitted.get(c);if(i==null||i.recorded)return;i.recorded=true;
         i.creditsBefore=builder.team.credits;
         emit(map("kind","native","requestId",i.request,"nativeIndex",nativeIndex++,"actor",i.actor,"operation",i.kind,
-                "actionId",i.kind.equals("upgrade")?i.action:null,"buildType",i.kind.equals("build")?Case2Lte.type(1).v():null,
+                "actionId",i.kind.equals("upgrade")?i.action:null,"buildType",i.kind.equals("build")?Case2Lte.type(1).getUnitTypeId():null,
                 "resourceId",i.resource,"credits",i.creditsBefore));
     }
     public void applied(com.corrodinggames.rts.gameFramework.Command c) {
@@ -209,7 +209,7 @@ public final class LteSession implements MicroSession {
     public Map<String,Object> builderState() {
         UnitCommand order=builder.getCurrentWaypoint();
         Instruction active=this.active.stream().filter(i->i.kind.equals("build")).findFirst().orElse(null);
-        Map<String,Object> s=stamp();s.putAll(map("status","ok","id",builder.objectId,"type",builder.r().v(),"x",builder.posX,"y",builder.posY,
+        Map<String,Object> s=stamp();s.putAll(map("status","ok","id",builder.objectId,"type",builder.getUnitType().getUnitTypeId(),"x",builder.posX,"y",builder.posY,
                 "order",order==null?"idle":order.getCommandType().name(),"phase",active==null?"idle":active.phase,
                 "resourceId",active==null?null:active.resource,"requestId",active==null?null:active.request,
                 "buildProgress",active==null||active.building==null?null:active.building.buildProgress,"moving",builder.isMoving,
@@ -228,7 +228,7 @@ public final class LteSession implements MicroSession {
                     ((Number)node.get("tileX")).intValue(),((Number)node.get("tileY")).intValue()));
             if(b!=null) {
                 int level=Case2Lte.level(b);boolean busy=b.buildProgress<1||!((FactoryQueueInterface)b).dy()||active.stream().anyMatch(i->i.actor==b.objectId);
-                row.putAll(map("buildingId",b.objectId,"type",b.r().v(),"level",level,"buildProgress",b.buildProgress,"busy",busy,
+                row.putAll(map("buildingId",b.objectId,"type",b.getUnitType().getUnitTypeId(),"level",level,"buildProgress",b.buildProgress,"busy",busy,
                         "upgradeProgress",((FactoryQueueInterface)b).dw()==null?null:((FactoryQueueInterface)b).dw().m,
                         "availableActions",!busy&&level<3?List.of(Case2Lte.upgrade(b).getActionIdString()):List.of()));
             }

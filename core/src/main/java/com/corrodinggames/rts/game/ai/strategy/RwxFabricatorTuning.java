@@ -12,7 +12,7 @@ public record RwxFabricatorTuning(Float firstBonus, Float basePriority, int clus
     public static final RwxFabricatorTuning ORIGINAL = new RwxFabricatorTuning(null, null, 0, null, null);
 
     public static boolean isReplacement(UnitType type) {
-        return type instanceof CustomUnitConfig && type == CustomUnitConfig.c(UnitTypeEnum.fabricator);
+        return type instanceof CustomUnitConfig && type == CustomUnitConfig.getUnitTypeOverride(UnitTypeEnum.fabricator);
     }
 
     public UnitType clusterType(UnitType type, int attempt, RwxAiV4Tuning tuning) {
@@ -44,6 +44,6 @@ public record RwxFabricatorTuning(Float firstBonus, Float basePriority, int clus
         if (total == 0) {
             score += useOverride && firstBonus != null ? firstBonus : type.nonGlobalExtraPriority;
         }
-        return type.p() && !hasResource.getAsBoolean() ? AiBuildingScoreTable.EXCLUDED : score;
+        return type.placeOnlyOnResourcePool() && !hasResource.getAsBoolean() ? AiBuildingScoreTable.EXCLUDED : score;
     }
 }

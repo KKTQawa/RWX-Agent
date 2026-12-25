@@ -1,3 +1,4 @@
+import io.github.rwx.build.AppVersionSupport
 import io.github.rwx.build.AssetListGenerationSupport
 
 plugins {
@@ -6,15 +7,7 @@ plugins {
 
 val assetListGeneration = AssetListGenerationSupport.register(project)
 
-val releaseVersionCode =
-     project.version.toString().split('.', '-', '+')
-        .take(3)
-        .map { it.toIntOrNull() ?: 0 }
-        .let { parts ->
-            (parts[0] * 10_000) +
-                    (parts[1] * 100) +
-                    parts[2]
-        }
+val releaseVersionCode = AppVersionSupport.versionCode(project.version.toString())
 
 fun signingValue(environmentName: String, propertyName: String) =
     providers.gradleProperty(propertyName).orElse(providers.environmentVariable(environmentName))
@@ -40,6 +33,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    runtimeOnly(project(":builtin-mods:area-control"))
     implementation(project(":ui"))
     implementation(libs.android.webrtc)
     implementation(libs.koin.android)
@@ -56,7 +50,11 @@ dependencies {
 
 android {
     namespace = project.group.toString()
-    compileSdk = 37
+    compileSdk {
+        version=release(37){
+            minorApiLevel=1
+        }
+    }
     useLibrary("org.apache.http.legacy")
     testOptions.unitTests.isIncludeAndroidResources = true
 
@@ -117,7 +115,8 @@ android {
         }
         resources {
             excludes += listOf(
-                "META-INF/**"
+                "META-INF/**",
+                "mod.toml",
             )
         }
     }
@@ -132,41 +131,3 @@ tasks.matching { task -> task.name.contains("lintVital", ignoreCase = true) }
     .configureEach {
         dependsOn(assetListGeneration.task)
     }
-
-// WORKAROUND (CMP-9547): with AGP 9.x + com.android.kotlin.multiplatform.library,
-// :ui composeResources are not published as assets automatically. Register the
-// workaround copy output (see ui/build.gradle.kts) as a static asset source and
-// order it before asset merging. Remove once upstream fixes it.
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        val composeResourcesAssetsDir = rootProject.file(
-            "ui/build/generated/compose/resourceGenerator/androidMain/assets"
-        )
-        variant.sources.assets?.addStaticSourceDirectory(composeResourcesAssetsDir.absolutePath)
-    }
-}
-
-afterEvaluate {
-    val composeResourceTasks = listOf(
-        ":ui:copyAndroidMainComposeResourcesToAndroidAssets",
-        ":ui:prepareComposeResourcesTaskForCommonMain",
-        ":ui:convertXmlValueResourcesForCommonMain",
-        ":ui:copyNonXmlValueResourcesForCommonMain"
-    )
-
-    tasks.matching { task ->
-        task.name.contains("merge") && task.name.contains("Assets")
-    }.configureEach {
-        composeResourceTasks.forEach { taskPath ->
-            dependsOn(taskPath)
-        }
-    }
-
-    tasks.matching { task ->
-        task.name.contains("lintVital", ignoreCase = true)
-    }.configureEach {
-        composeResourceTasks.forEach { taskPath ->
-            dependsOn(taskPath)
-        }
-    }
-}

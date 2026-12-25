@@ -9,7 +9,7 @@ public class TaskQueue {
     /* JADX INFO: renamed from: a */
     FastArrayList tasks = new FastArrayList();
 
-    public void a(Runnable runnable) {
+    public void addTask(Runnable runnable) {
         // Producers are the CLI client threads, the micro clock and the observation sampler, while
         // the game thread drains this queue every frame.
         synchronized (this) {
@@ -17,7 +17,7 @@ public class TaskQueue {
         }
     }
 
-    public void a() {
+    public void runTasks() {
         Object[] batch;
         synchronized (this) {
             if (this.tasks.size == 0) {
@@ -30,7 +30,7 @@ public class TaskQueue {
         }
     }
 
-    public void b() {
+    public void runAndClearTasks() {
         Object[] batch;
         synchronized (this) {
             if (this.tasks.size == 0) {

@@ -1,18 +1,23 @@
 package io.github.rwx.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.rwx.app.AppSession
 import io.github.rwx.ui.platform.PlatformComposeHost
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import io.github.rwx.ui.viewmodel.LocalUiViewModelOwner
+import io.github.rwx.ui.viewmodel.UiViewModelOwner
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.dropWhile
-import kotlinx.coroutines.launch
 import javax.swing.SwingUtilities
 
 /** Owns in-frame Compose content from bootstrap through the application session. */
@@ -22,52 +27,80 @@ class DesktopComposeOverlay constructor(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val onStateChanged: (AppUiState) -> Unit = {},
 ) : PlatformComposeHost {
-    init { checkEdt() }
+    init {
+        checkEdt()
+    }
 
+    private val bootstrapOwner = UiViewModelOwner()
     private val state = MutableStateFlow(initialState)
-    private var session: AppSession? = null
+    private var session by mutableStateOf<AppSession?>(null)
     private var disableSession: (() -> Unit)? = null
     private var disposed = false
+    private var modalVisible = false
+    private var screenVisible = false
+    private var lastVisible: Boolean? = null
     private val host = hostFactory(::release)
 
     init {
         host.setContent {
-            val snapshot by state.collectAsState()
-            ComposeOverlayContent(
-                state = snapshot,
-                onMenuAction = { session?.dispatchMenuAction(it) },
-                onSettingsAction = { session?.dispatchSettingsAction(it) },
-                onBack = { session?.dispatchUiBack() },
-                onLevelSelectAction = { revision, action -> session?.dispatchLevelSelectAction(revision, action) },
-                onPauseAction = { session?.dispatchPauseAction(it) },
-                onMultiplayerAction = { kind, revision, action -> session?.dispatchMultiplayerAction(kind, revision, action) },
-                onBattleRoomAction = { revision, action -> session?.dispatchBattleRoomAction(revision, action) },
-                onDialogAction = { revision, action -> session?.dispatchDialogAction(revision, action) },
-                onLoadingCancel = { session?.dispatchLoadingCancel(it) },
-                onModsAction = { revision, action -> session?.dispatchModsAction(revision, action) },
-                onResourceBrowserAction = { revision, action -> session?.dispatchResourceBrowserAction(revision, action) },
-                onReplaySelectAction = { revision, action -> session?.dispatchReplaySelectAction(revision, action) },
-                onModWindowAction = { revision, action -> session?.dispatchModWindowAction(revision, action) },
-                onGameInput = { event -> session?.dispatchGameInput(event) },
-            )
+            val owner = session?.viewModelOwner ?: bootstrapOwner
+            val focused = LocalWindowInfo.current.isWindowFocused
+            SideEffect { owner.updateLifecycle(if (focused) Lifecycle.State.RESUMED else Lifecycle.State.STARTED) }
+            val snapshot by state.collectAsStateWithLifecycle(lifecycle = owner.lifecycle)
+            CompositionLocalProvider(LocalUiViewModelOwner provides owner, LocalLifecycleOwner provides owner) {
+                ComposeOverlayContent(
+                    state = snapshot,
+                    dispatch = { session?.dispatch(it) },
+                    onModalVisibilityChanged = { visible ->
+                        SwingUtilities.invokeLater {
+                            if (!disposed && modalVisible != visible) {
+                                modalVisible = visible
+                                onStateChanged(state.value)
+                                syncVisibility()
+                            }
+                        }
+                    },
+                    onScreenVisibilityChanged = { visible ->
+                        SwingUtilities.invokeLater {
+                            if (!disposed && screenVisible != visible) {
+                                screenVisible = visible
+                                onStateChanged(state.value)
+                                syncVisibility()
+                            }
+                        }
+                    },
+                )
+            }
         }
         // Hidden ComposePanels have no composition yet. Drive visibility independently, and
         // avoid scheduling a native window operation for every loading-progress update.
-        var lastVisible: Boolean? = null
         scope.launch {
             state.collect { snapshot ->
                 SwingUtilities.invokeLater {
                     if (!disposed) {
                         onStateChanged(snapshot)
-                        if (lastVisible != snapshot.showComposeOverlay) {
-                            lastVisible = snapshot.showComposeOverlay
-                            host.setVisible(snapshot.showComposeOverlay)
-                        }
+                        syncVisibility()
                     }
                 }
             }
         }
     }
+
+    private fun syncVisibility() {
+        val snapshot = state.value
+        val visible = snapshot.showComposeOverlay || hasRetainedOverlay
+        if (lastVisible != visible) {
+            lastVisible = visible
+            host.setVisible(visible)
+        }
+    }
+
+    val hasVisibleModal: Boolean
+        get() = modalVisible && state.value.composeEnabled && !state.value.legacyOverlayVisible
+
+    val hasRetainedOverlay: Boolean
+        get() = state.value.composeEnabled && !state.value.legacyOverlayVisible &&
+                (modalVisible || (screenVisible && state.value.enableAnimations))
 
     fun attach(session: AppSession) {
         checkEdt()
@@ -95,18 +128,25 @@ class DesktopComposeOverlay constructor(
         checkEdt()
         if (!disposed) host.setContent(content)
     }
+
     override fun setVisible(visible: Boolean) {
         checkEdt()
         if (!disposed) host.setVisible(visible)
     }
+
     override fun requestFocus() {
         checkEdt()
         if (!disposed) host.requestFocus()
     }
+
     override fun dispose() {
         checkEdt()
         if (disposed) return
-        try { host.dispose() } finally { release() }
+        try {
+            host.dispose()
+        } finally {
+            release()
+        }
     }
 
     private fun release() {
@@ -114,6 +154,7 @@ class DesktopComposeOverlay constructor(
         if (disposed) return
         disposed = true
         scope.cancel()
+        bootstrapOwner.close()
         val disable = disableSession
         disableSession = null
         session = null

@@ -18,7 +18,7 @@ import java.util.function.Predicate;
  * <p>引擎里**没有**任何"覆盖范围"机制，能用到的半径只有两种语义：
  * <ul>
  *   <li>{@code unit.m()} = 攻击距离（炮台/防空/激光防御的"火力圈"，UI 画的也是它）；</li>
- *   <li>{@code unit.y()} = 纳米距离（建造/维修/回收作用距离，修复湾是 230）。</li>
+ *   <li>{@code unit.getBaseBuildRange()} = 纳米距离（建造/维修/回收作用距离，修复湾是 230）。</li>
  * </ul>
  * 所以"矿覆盖范围""指令中心覆盖范围"都是本类用半径近似出来的，半径取 {@link #coverageRadius}。
  */
@@ -33,33 +33,33 @@ public final class AiPlacement {
     /** 建筑的覆盖半径：攻击距离与纳米距离取大者（修复湾 230、指挥中心 280、炮台 165…）。 */
     public static float coverageRadius(OrderableUnit unit) {
         if (unit == null) return 0f;
-        return Math.max(unit.m(), unit.y());
+        return Math.max(unit.m(), unit.getBaseBuildRange());
     }
 
-    /** 是不是"矿/资源点建筑"（提取器一类，unitType.p()）。 */
+    /** 是不是"矿/资源点建筑"（提取器一类，unitType.placeOnlyOnResourcePool()）。 */
     public static boolean isOreBuilding(OrderableUnit unit) {
-        return unit != null && unit.r() != null && unit.r().p();
+        return unit != null && unit.getUnitType() != null && unit.getUnitType().placeOnlyOnResourcePool();
     }
 
     /** 是不是普通炮台（同时接受 ini 覆盖版 c_turret_* 与 Java 内置 turret）。 */
     public static boolean isGunTurret(OrderableUnit unit) {
-        if (unit == null || unit.r() == null) return false;
-        return AiUnits.isAnyOf(unit.r(), AiUnits.turretT1(), AiUnits.turretT2Gun(), AiUnits.turretT2Flame(),
+        if (unit == null || unit.getUnitType() == null) return false;
+        return AiUnits.isAnyOf(unit.getUnitType(), AiUnits.turretT1(), AiUnits.turretT2Gun(), AiUnits.turretT2Flame(),
                 AiUnits.turretT1Lightning(), AiUnits.turretT2Lightning(),
                 com.corrodinggames.rts.game.units.UnitTypeEnum.turret);
     }
 
     /** 是不是防空炮台。 */
     public static boolean isAntiAirTurret(OrderableUnit unit) {
-        if (unit == null || unit.r() == null) return false;
-        return AiUnits.isAnyOf(unit.r(), AiUnits.antiAirTurret(), AiUnits.antiAirTurretT2(),
+        if (unit == null || unit.getUnitType() == null) return false;
+        return AiUnits.isAnyOf(unit.getUnitType(), AiUnits.antiAirTurret(), AiUnits.antiAirTurretT2(),
                 com.corrodinggames.rts.game.units.UnitTypeEnum.antiAirTurret);
     }
 
     /** 是不是极光防御（激光防御塔）。 */
     public static boolean isLaserDefence(OrderableUnit unit) {
-        if (unit == null || unit.r() == null) return false;
-        return AiUnits.isAnyOf(unit.r(), AiUnits.laserDefence(),
+        if (unit == null || unit.getUnitType() == null) return false;
+        return AiUnits.isAnyOf(unit.getUnitType(), AiUnits.laserDefence(),
                 com.corrodinggames.rts.game.units.UnitTypeEnum.laserDefence);
     }
 
@@ -160,7 +160,7 @@ public final class AiPlacement {
 
     /** 我方某个资源池锚点上的提取器（用于"这个矿是不是我的"）。 */
     public static OrderableUnit ownExtractorAt(List<OrderableUnit> units, float x, float y) {
-        return nearestWithin(units, x, y, 24f, unit -> unit.r() != null && unit.r().p());
+        return nearestWithin(units, x, y, 24f, unit -> unit.getUnitType() != null && unit.getUnitType().placeOnlyOnResourcePool());
     }
 
     /**

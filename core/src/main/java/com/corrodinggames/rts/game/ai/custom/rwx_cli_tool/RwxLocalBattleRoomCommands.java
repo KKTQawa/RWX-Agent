@@ -9,17 +9,12 @@ import com.corrodinggames.rts.gameFramework.ReplayEngine;
 import com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules;
 import com.corrodinggames.rts.gameFramework.mission.RwxWinCondition;
 import com.corrodinggames.rts.gameFramework.network.GameRoomSettings;
-import io.github.rwx.app.BattleRoomController;
-import io.github.rwx.app.BattleRoomLaunchController;
 import io.github.rwx.map.MapMetadata;
 import io.github.rwx.session.BattleRoomSnapshot;
+import io.github.rwx.session.BattleRoomPlayerSnapshot;
 import io.github.rwx.session.BattleRoomTeamLayout;
 import io.github.rwx.session.GameSession;
 import io.github.rwx.session.MultiplayerChatSnapshot;
-import io.github.rwx.ui.AppScreen;
-import io.github.rwx.ui.ScreenNavigator;
-import io.github.rwx.ui.model.BattleRoomPlayer;
-import io.github.rwx.ui.model.MapEntry;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,9 +62,25 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     private static final float MISSION_DEFAULT_INCOME = 2.0f;
 
     private final GameSession gameSession;
-    private final BattleRoomController battleRoomController;
-    private final BattleRoomLaunchController battleRoomLaunchController;
-    private final ScreenNavigator navigator;
+    private final RoomUi roomUi;
+
+    /** Frontend operations run on the same owner as GUI room actions. */
+    public interface RoomUi {
+        void closeRoom();
+        void startBattleRoomGame();
+        MapEntry openSkirmish();
+        List<MapEntry> enabledMaps();
+        void selectBattleRoomMap(MapEntry map);
+        void updateFromNetwork(boolean refresh);
+    }
+
+    public record MapEntry(String mapAssetPath, String fileName, String displayName, Integer playerCount) {
+        public String getMapAssetPath() { return mapAssetPath; }
+        public String getFileName() { return fileName; }
+        public String getDisplayName() { return displayName; }
+        public Integer getPlayerCount() { return playerCount; }
+    }
+
     /** 战役 + 挑战地图（`maps/normal`、`maps/challenge`），由 app 层按需列出。 */
     private final Supplier<List<MapEntry>> missionMaps;
     private final BooleanSupplier mapLaunchPending;
@@ -78,25 +89,12 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
 
     public RwxLocalBattleRoomCommands(
             GameSession gameSession,
-            BattleRoomController battleRoomController,
-            BattleRoomLaunchController battleRoomLaunchController,
-            ScreenNavigator navigator) {
-        this(gameSession, battleRoomController, battleRoomLaunchController, navigator, List::of, () -> false,
-                map -> CompletableFuture.failedFuture(new IllegalStateException("Standalone mission launch is unavailable")));
-    }
-
-    public RwxLocalBattleRoomCommands(
-            GameSession gameSession,
-            BattleRoomController battleRoomController,
-            BattleRoomLaunchController battleRoomLaunchController,
-            ScreenNavigator navigator,
+            RoomUi roomUi,
             Supplier<List<MapEntry>> missionMaps,
             BooleanSupplier mapLaunchPending,
             Function<MapEntry, CompletableFuture<?>> startMission) {
         this.gameSession = gameSession;
-        this.battleRoomController = battleRoomController;
-        this.battleRoomLaunchController = battleRoomLaunchController;
-        this.navigator = navigator;
+        this.roomUi = roomUi;
         this.missionMaps = missionMaps;
         this.mapLaunchPending = mapLaunchPending;
         this.startMission = startMission;
@@ -135,7 +133,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
                 // 引擎被停掉后会抛 NullPointerException（GameLogic.drawGame），
                 // 整个渲染会话判定为“map load failed”并退出进程。
                 requireNoLoadedGame(command.commandName());
-                navigator.navigateTo(battleRoomController.closeRoom());
+                roomUi.closeRoom();
                 return "Battle room closed";
             case BATTLE_ROOM_START:
                 if (!room.isHost()) {
@@ -175,7 +173,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
                     com.corrodinggames.rts.gameFramework.ReplayEngine.requestLocalRecording();
                 }
                 try {
-                    battleRoomLaunchController.startBattleRoomGame();
+                    roomUi.startBattleRoomGame();
                 } catch (RuntimeException error) {
                     if (collect) {
                         RwxCuaCollection.cancelArm();
@@ -334,7 +332,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     }
 
     /**
-     * 战役图放 `maps/normal/`、挑战图放 `maps/challenge/`；{@link MapEntry#getType()} 对这些条目
+     * 战役图放 `maps/normal/`、挑战图放 `maps/challenge/`；地图类型 对这些条目
      * 一直是默认的 `Skirmish`（构造时没传），所以只能按资源路径分。
      */
     private static boolean isCampaignLevel(MapEntry map) {
@@ -350,12 +348,10 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     /** 进入本地战役室：优先 King of the Middle，否则第一张遭遇战地图。 */
     private String enterSkirmish() {
         requireNoLoadedGame(RwxCliCommands.Command.SKIRMISH.commandName());
-        MapEntry map = battleRoomController.selectCommandSkirmishMap();
+        MapEntry map = roomUi.openSkirmish();
         if (map == null) {
             throw new IllegalStateException("No skirmish map is available");
         }
-        battleRoomController.prepareForMap(map, false, AppScreen.MainMenu);
-        navigator.navigateTo(AppScreen.BattleRoom);
         BattleRoomSnapshot room = gameSession.currentBattleRoom(false);
         if (room == null) {
             throw new IllegalStateException("Unable to prepare local battle room");
@@ -402,7 +398,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
             blocks.add(currentMap(room));
         }
         if (display.contains("--enabledmap")) {
-            blocks.add(enabledMapList(battleRoomController.enabledMaps()));
+            blocks.add(enabledMapList(roomUi.enabledMaps()));
         }
         if (display.contains("--settings")) {
             blocks.add(settings(room));
@@ -446,14 +442,14 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         String requested = optionalValue(arguments, "--difficulty");
         int difficulty = requested == null ? 1 : difficulty(requested);
         Set<String> beforeIds = new LinkedHashSet<>();
-        for (BattleRoomPlayer player : room.getPlayers()) {
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             beforeIds.add(player.getId());
         }
         if (!gameSession.addBattleRoomAi(1)) {
             throw new IllegalStateException("Unable to add AI");
         }
         BattleRoomSnapshot added = gameSession.currentBattleRoom(false);
-        BattleRoomPlayer created = added == null ? null : firstPlayerOutside(added, beforeIds);
+        BattleRoomPlayerSnapshot created = added == null ? null : firstPlayerOutside(added, beforeIds);
         if (created == null) {
             throw new IllegalStateException("Unable to identify added AI");
         }
@@ -461,10 +457,10 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         if (!gameSession.configureBattleRoomPlayer(addedId, null, null, null, difficulty)) {
             throw new IllegalStateException("Unable to configure added AI");
         }
-        battleRoomController.updateFromNetwork(true);
+        roomUi.updateFromNetwork(true);
         // 名字由难度和槽位推出，配置完成后重新读取，回执才不会和实际难度对不上。
         BattleRoomSnapshot refreshed = gameSession.currentBattleRoom(false);
-        BattleRoomPlayer configured = refreshed == null ? null : playerById(refreshed, addedId);
+        BattleRoomPlayerSnapshot configured = refreshed == null ? null : playerById(refreshed, addedId);
         return "已添加 AI：" + (configured == null ? addedId : configured.getName())
                 + "，难度：" + difficultyName(difficulty);
     }
@@ -475,7 +471,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         if ((selector != null) == (named != null)) {
             throw new IllegalArgumentException("Specify exactly one of --player or --name");
         }
-        BattleRoomPlayer player = selector == null ? playerNamed(room, named) : playerBySelector(room, selector);
+        BattleRoomPlayerSnapshot player = selector == null ? playerNamed(room, named) : playerBySelector(room, selector);
         String[] action = singlePlayerAction(arguments);
         switch (action[0]) {
             case "--move":
@@ -489,7 +485,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
                 if (!gameSession.kickBattleRoomPlayer(player.getId())) {
                     throw new IllegalStateException("Unable to kick player");
                 }
-                battleRoomController.updateFromNetwork(true);
+                roomUi.updateFromNetwork(true);
                 return "已移除 " + player.getName();
             case "--difficulty": {
                 if (!player.isAI()) {
@@ -499,9 +495,9 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
                 if (!gameSession.configureBattleRoomPlayer(player.getId(), null, null, null, difficulty)) {
                     throw new IllegalStateException("Unable to set AI difficulty");
                 }
-                battleRoomController.updateFromNetwork(true);
+                roomUi.updateFromNetwork(true);
                 BattleRoomSnapshot updated = gameSession.currentBattleRoom(false);
-                BattleRoomPlayer renamed = updated == null ? null : playerById(updated, player.getId());
+                BattleRoomPlayerSnapshot renamed = updated == null ? null : playerById(updated, player.getId());
                 return "已将 " + (renamed == null ? player.getName() : renamed.getName())
                         + " 的难度设置为 " + difficultyName(difficulty);
             }
@@ -510,8 +506,8 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         }
     }
 
-    private String movePlayer(BattleRoomSnapshot room, BattleRoomPlayer player, int targetSpawn) {
-        BattleRoomPlayer target = playerAtSpawn(room, targetSpawn);
+    private String movePlayer(BattleRoomSnapshot room, BattleRoomPlayerSnapshot player, int targetSpawn) {
+        BattleRoomPlayerSnapshot target = playerAtSpawn(room, targetSpawn);
         if (target != null && target.getId().equals(player.getId())) {
             target = null;
         }
@@ -521,9 +517,9 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
             if (!gameSession.configureBattleRoomPlayer(player.getId(), targetSpawn, team, null, null)) {
                 throw new IllegalStateException("Unable to move " + player.getName());
             }
-            battleRoomController.updateFromNetwork(true);
+            roomUi.updateFromNetwork(true);
             // id 跟着槽位走，所以移动后按出生点读回名字，而不是按旧 id。
-            BattleRoomPlayer moved = playerAtSpawn(gameSession.currentBattleRoom(false), targetSpawn);
+            BattleRoomPlayerSnapshot moved = playerAtSpawn(gameSession.currentBattleRoom(false), targetSpawn);
             String renamed = moved != null && !moved.getName().equals(player.getName())
                     ? "（现名 " + moved.getName() + "）"
                     : "";
@@ -537,22 +533,22 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         if (!gameSession.configureBattleRoomPlayer(player.getId(), targetSpawn, teamValue(target), null, null)) {
             throw new IllegalStateException("Unable to move " + player.getName());
         }
-        battleRoomController.updateFromNetwork(true);
+        roomUi.updateFromNetwork(true);
         BattleRoomSnapshot updated = gameSession.currentBattleRoom(false);
-        BattleRoomPlayer moved = playerAtSpawn(updated, targetSpawn);
-        BattleRoomPlayer swapped = playerAtSpawn(updated, sourceSpawn);
+        BattleRoomPlayerSnapshot moved = playerAtSpawn(updated, targetSpawn);
+        BattleRoomPlayerSnapshot swapped = playerAtSpawn(updated, sourceSpawn);
         return "已将 " + player.getName() + " 与 " + target.getName() + " 交换出生点（"
                 + targetSpawn + " ↔ " + sourceSpawn + "），现为 "
                 + (moved == null ? player.getName() : moved.getName()) + " / "
                 + (swapped == null ? target.getName() : swapped.getName());
     }
 
-    private String switchPlayer(BattleRoomSnapshot room, BattleRoomPlayer player, Integer team) {
+    private String switchPlayer(BattleRoomSnapshot room, BattleRoomPlayerSnapshot player, Integer team) {
         if (team == null) {
             if (!gameSession.configureBattleRoomPlayer(player.getId(), SPECTATOR_SPAWN_VALUE, null, null, null)) {
                 throw new IllegalStateException("Unable to switch player team");
             }
-            battleRoomController.updateFromNetwork(true);
+            roomUi.updateFromNetwork(true);
             return "已将 " + player.getName() + " 切换为旁观";
         }
         if (spawnOf(player) == null) {
@@ -563,20 +559,20 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
             if (!gameSession.configureBattleRoomPlayer(player.getId(), spawn, team, null, null)) {
                 throw new IllegalStateException("Unable to switch player team");
             }
-            battleRoomController.updateFromNetwork(true);
+            roomUi.updateFromNetwork(true);
             return "已将 " + player.getName() + " 从旁观移回出生点 " + spawn;
         }
         if (!gameSession.configureBattleRoomPlayer(player.getId(), null, team, null, null)) {
             throw new IllegalStateException("Unable to switch player team");
         }
-        battleRoomController.updateFromNetwork(true);
+        roomUi.updateFromNetwork(true);
         return "已修改 " + player.getName() + " 的阵营";
     }
 
     private String selectMap(List<String> arguments) {
         String requested = requiredValue(arguments, "--name");
         MapEntry selected = null;
-        for (MapEntry map : battleRoomController.enabledMaps()) {
+        for (MapEntry map : roomUi.enabledMaps()) {
             if (map.getDisplayName().equalsIgnoreCase(requested)
                     || map.getFileName().equalsIgnoreCase(requested)
                     || map.getMapAssetPath().equalsIgnoreCase(requested)) {
@@ -602,7 +598,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
             }
             throw new IllegalStateException(message.toString());
         }
-        battleRoomController.selectBattleRoomMap(selected);
+        roomUi.selectBattleRoomMap(selected);
         BattleRoomSnapshot updated = gameSession.currentBattleRoom(false);
         if (updated == null) {
             throw new IllegalStateException("Unable to select map");
@@ -612,7 +608,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
 
     /** Up to five enabled maps whose display name/file name is close to {@code requested}. */
     private java.util.List<MapEntry> fuzzyMapCandidates(String requested) {
-        return fuzzyMapCandidates(battleRoomController.enabledMaps(), requested);
+        return fuzzyMapCandidates(roomUi.enabledMaps(), requested);
     }
 
     private static java.util.List<MapEntry> fuzzyMapCandidates(List<MapEntry> maps, String requested) {
@@ -721,7 +717,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         if (layout != null && !gameSession.applyBattleRoomTeamLayout(layout)) {
             throw new IllegalStateException("Unable to apply team layout");
         }
-        battleRoomController.updateFromNetwork(true);
+        roomUi.updateFromNetwork(true);
         BattleRoomSnapshot updated = gameSession.currentBattleRoom(false);
         if (updated == null) {
             throw new IllegalStateException("Unable to read battle room after applying settings");
@@ -1008,7 +1004,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     // ---------------------------------------------------------------- 玩家定位
 
     /** --player 接受出生点编号或玩家名；--name 只接受玩家名。 */
-    private static BattleRoomPlayer playerBySelector(BattleRoomSnapshot room, String value) {
+    private static BattleRoomPlayerSnapshot playerBySelector(BattleRoomSnapshot room, String value) {
         String selector = value.trim();
         if (selector.isEmpty()) {
             throw new IllegalArgumentException("--player requires a spawn point or a player name");
@@ -1020,20 +1016,20 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         if (spawn < 1 || spawn > room.getMaxPlayers()) {
             throw new IllegalArgumentException("spawn point must be an integer from 1 to " + room.getMaxPlayers());
         }
-        BattleRoomPlayer player = playerAtSpawn(room, spawn);
+        BattleRoomPlayerSnapshot player = playerAtSpawn(room, spawn);
         if (player == null) {
             throw new IllegalStateException("No player at spawn point " + spawn);
         }
         return player;
     }
 
-    private static BattleRoomPlayer playerNamed(BattleRoomSnapshot room, String rawName) {
+    private static BattleRoomPlayerSnapshot playerNamed(BattleRoomSnapshot room, String rawName) {
         String requested = rawName == null ? "" : rawName.trim();
         if (requested.isEmpty()) {
             throw new IllegalArgumentException("--name requires a player name");
         }
-        List<BattleRoomPlayer> matches = new ArrayList<>();
-        for (BattleRoomPlayer player : room.getPlayers()) {
+        List<BattleRoomPlayerSnapshot> matches = new ArrayList<>();
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             if (player.getName().equalsIgnoreCase(requested)) {
                 matches.add(player);
             }
@@ -1047,11 +1043,11 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         throw new IllegalStateException("Player name is ambiguous: " + requested);
     }
 
-    private static BattleRoomPlayer playerAtSpawn(BattleRoomSnapshot room, int spawn) {
+    private static BattleRoomPlayerSnapshot playerAtSpawn(BattleRoomSnapshot room, int spawn) {
         if (room == null) {
             return null;
         }
-        for (BattleRoomPlayer player : room.getPlayers()) {
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             Integer playerSpawn = parseIntOrNull(player.getSpawnLabel());
             if (playerSpawn != null && playerSpawn == spawn) {
                 return player;
@@ -1060,11 +1056,11 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         return null;
     }
 
-    private static BattleRoomPlayer playerById(BattleRoomSnapshot room, String playerId) {
+    private static BattleRoomPlayerSnapshot playerById(BattleRoomSnapshot room, String playerId) {
         if (room == null) {
             return null;
         }
-        for (BattleRoomPlayer player : room.getPlayers()) {
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             if (player.getId().equals(playerId)) {
                 return player;
             }
@@ -1072,8 +1068,8 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
         return null;
     }
 
-    private static BattleRoomPlayer firstPlayerOutside(BattleRoomSnapshot room, Set<String> excludedIds) {
-        for (BattleRoomPlayer player : room.getPlayers()) {
+    private static BattleRoomPlayerSnapshot firstPlayerOutside(BattleRoomSnapshot room, Set<String> excludedIds) {
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             if (!excludedIds.contains(player.getId())) {
                 return player;
             }
@@ -1091,12 +1087,12 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     }
 
     /** 玩家所在出生点；旁观者为 null。 */
-    private static Integer spawnOf(BattleRoomPlayer player) {
+    private static Integer spawnOf(BattleRoomPlayerSnapshot player) {
         return parseIntOrNull(player.getSpawnLabel());
     }
 
     /** 1 起算阵营编号；旁观者为 null。 */
-    private static Integer teamValue(BattleRoomPlayer player) {
+    private static Integer teamValue(BattleRoomPlayerSnapshot player) {
         return player.getTeamColorIndex() >= 0 ? player.getTeamColorIndex() + 1 : null;
     }
 
@@ -1104,7 +1100,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
 
     private static String playerNames(BattleRoomSnapshot room) {
         StringBuilder names = new StringBuilder();
-        for (BattleRoomPlayer player : room.getPlayers()) {
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             if (names.length() > 0) {
                 names.append(", ");
             }
@@ -1115,7 +1111,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
 
     private static String playerList(BattleRoomSnapshot room) {
         StringBuilder text = new StringBuilder("玩家：");
-        for (BattleRoomPlayer player : room.getPlayers()) {
+        for (BattleRoomPlayerSnapshot player : room.getPlayers()) {
             text.append('\n').append(player.getName())
                     .append(" | 阵营 ").append(player.getTeamLabel())
                     .append(" | 出生点 ").append(player.getSpawnLabel())
@@ -1125,7 +1121,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     }
 
     /** Uses the engine's configurable palette name instead of maintaining a separate CLI colour table. */
-    private static String colorName(BattleRoomPlayer player) {
+    private static String colorName(BattleRoomPlayerSnapshot player) {
         int colorIndex = player.getNameColorIndex();
         return PlayerTeam.j(colorIndex) + " (" + colorIndex + ")";
     }
@@ -1133,7 +1129,7 @@ public final class RwxLocalBattleRoomCommands implements RwxCliCommandExecutor {
     private String currentMap(BattleRoomSnapshot room) {
         Integer playerCount = null;
         String mapPath = room.getRoom().getMapPath();
-        for (MapEntry map : battleRoomController.enabledMaps()) {
+        for (MapEntry map : roomUi.enabledMaps()) {
             if (map.getMapAssetPath().equals(mapPath)) {
                 playerCount = map.getPlayerCount();
                 break;

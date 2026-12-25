@@ -1,6 +1,5 @@
 package io.github.rwx.ui.screen
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -8,8 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import io.github.rwx.ui.viewmodel.rememberPageTextField
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -17,40 +17,65 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.rwx.i18n.I18n
+import io.github.rwx.net.ResourceItem
+import io.github.rwx.net.ResourceType
+import io.github.rwx.ui.Corners
+import io.github.rwx.ui.Layout
+import io.github.rwx.ui.LocalColorScheme
+import io.github.rwx.ui.Spacing
 import io.github.rwx.ui.component.itemAppear
 import io.github.rwx.ui.component.withStableKeys
 import io.github.rwx.ui.model.*
-import io.github.rwx.ui.theme.Corners
-import io.github.rwx.ui.theme.Layout
-import io.github.rwx.ui.theme.LocalColorScheme
-import io.github.rwx.ui.theme.Spacing
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import io.github.rwx.ui.style.Button
+import io.github.rwx.ui.style.FilterChip
+import io.github.rwx.ui.style.OutlinedButton
+import io.github.rwx.ui.style.OutlinedTextField
+import io.github.rwx.ui.style.RadioButton
+import io.github.rwx.ui.style.TextButton
+import io.github.rwx.ui.style.stylePanelShape
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+
+private data class ResourcePageRequest(
+    val provider: ResourceBrowserProvider,
+    val type: ResourceType,
+    val keyword: String,
+    val page: Int,
+    val searchRevision: Long,
+)
 
 @Composable
 fun ResourceBrowserScreen(
     state: ResourceBrowserModel,
     onAction: (ResourceBrowserAction) -> Unit,
     previewLoader: ResourcePreviewLoader = defaultResourcePreviewLoader,
+    menuBackgroundVisible: Boolean = false,
     enableAnimations: Boolean = true,
 ) {
-    var draft by rememberSaveable { mutableStateOf(state.keyword) }
+    val draftState = rememberPageTextField("query", state.keyword)
+    val draft = draftState.text.toString()
     var snapshotKeyword by rememberSaveable { mutableStateOf(state.keyword) }
     val listState = rememberLazyListState()
     LaunchedEffect(state.keyword) {
         if (state.keyword != snapshotKeyword) {
             snapshotKeyword = state.keyword
-            draft = state.keyword
+            draftState.setTextAndPlaceCursorAtEnd(state.keyword)
             listState.scrollToItem(0)
         }
     }
-    val scope = rememberCoroutineScope()
+    var previousDraft by rememberSaveable { mutableStateOf(draft) }
+    LaunchedEffect(draft) {
+        if (draft != previousDraft) {
+            previousDraft = draft
+            listState.scrollToItem(0)
+        }
+    }
     var snapshotType by rememberSaveable { mutableStateOf(state.type) }
     LaunchedEffect(state.type) {
         if (state.type != snapshotType) {
@@ -58,43 +83,35 @@ fun ResourceBrowserScreen(
             listState.scrollToItem(0)
         }
     }
+    var snapshotProvider by rememberSaveable { mutableStateOf(state.provider) }
+    LaunchedEffect(state.provider) {
+        if (state.provider != snapshotProvider) {
+            snapshotProvider = state.provider
+            listState.scrollToItem(0)
+        }
+    }
     val palette = LocalColorScheme.current.palette
-    val submit = { onAction(ResourceBrowserAction.SubmitSearch(draft)) }
-    var pullRefreshing by remember { mutableStateOf(false) }
-    var sawLoading by remember { mutableStateOf(false) }
+    val submit = { onAction(ResourceBrowserAction.SubmitSearch(draftState.text.toString())) }
     val pullState = rememberPullToRefreshState()
     val triggerRefresh = {
-        pullRefreshing = true
-        onAction(ResourceBrowserAction.Search)
+        if (!state.isLoading) onAction(ResourceBrowserAction.Search)
     }
-    LaunchedEffect(state.isLoading) {
-        if (state.isLoading) {
-            sawLoading = true
-        } else if (sawLoading) {
-            pullRefreshing = false
-            sawLoading = false
+    val currentState by rememberUpdatedState(state)
+    val currentOnAction by rememberUpdatedState(onAction)
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val page = currentState
+            val lastIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+            if (!page.isLoading && page.statusText.isBlank() && page.nextPage != null &&
+                page.items.isNotEmpty() && lastIndex != null && lastIndex >= page.items.size - 3 &&
+                (page.provider == ResourceBrowserProvider.SteamWorkshop || lastIndex >= 5)
+            ) ResourcePageRequest(page.provider, page.type, page.keyword, page.nextPage, page.searchRevision) else null
+        }.filterNotNull().distinctUntilChanged().collect {
+            currentOnAction(ResourceBrowserAction.LoadMore)
         }
-    }
-    LaunchedEffect(pullRefreshing) {
-        if (pullRefreshing && !state.isLoading && !sawLoading) {
-            delay(10_000.milliseconds)
-            if (pullRefreshing && !state.isLoading && !sawLoading) {
-                pullRefreshing = false
-            }
-        }
-    }
-    LaunchedEffect(listState, state.isLoading) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-            .collect { lastIndex ->
-                if (lastIndex != null && state.items.isNotEmpty() && !state.isLoading &&
-                    lastIndex >= state.items.size - 3 && lastIndex >= 5
-                ) {
-                    onAction(ResourceBrowserAction.LoadMore)
-                }
-            }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(palette.panelOverlay)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (menuBackgroundVisible) Color.Transparent else palette.panelOverlay)) {
         val padding = if (maxHeight < Layout.compactHeightBreakpoint) Spacing.sm else Spacing.xl
         Column(
             Modifier.widthIn(max = 1280.dp).fillMaxSize().align(Alignment.Center).padding(padding),
@@ -104,7 +121,7 @@ fun ResourceBrowserScreen(
                 OutlinedButton(onClick = { onAction(ResourceBrowserAction.Back) }, modifier = Modifier.testTag("resource-back")) {
                     Text(I18n.common.back())
                 }
-                ResourceBrowserType.entries.forEach { type ->
+                ResourceType.entries.forEach { type ->
                     FilterChip(
                         selected = state.type == type,
                         onClick = { onAction(ResourceBrowserAction.SelectType(type)) },
@@ -112,32 +129,26 @@ fun ResourceBrowserScreen(
                         modifier = Modifier.testTag("resource-type-${type.name}"),
                     )
                 }
+                ResourceSourceMenu(state.provider) { onAction(ResourceBrowserAction.SelectSource(it)) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = {
-                        draft = it
-                        scope.launch { listState.scrollToItem(0) }
-                    },
+                    state = draftState,
                     label = { Text(I18n.resourcebrowser.searchHint()) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { submit() }),
+                    onKeyboardAction = { submit() },
                     modifier = Modifier.weight(1f).testTag("resource-query"),
                 )
                 Button(onClick = submit, modifier = Modifier.testTag("resource-search")) { Text(I18n.resourcebrowser.search()) }
                 OutlinedButton(
                     onClick = triggerRefresh,
-                    enabled = !pullRefreshing && !state.isLoading,
+                    enabled = !state.isLoading,
                     modifier = Modifier.testTag("resource-refresh"),
                 ) { Text(I18n.resourcebrowser.refresh()) }
             }
-            if (state.isLoading && !pullRefreshing) {
-                LinearProgressIndicator(Modifier.fillMaxWidth().testTag("resource-loading"))
-            }
             PullToRefreshBox(
-                isRefreshing = pullRefreshing,
+                isRefreshing = state.isLoading,
                 onRefresh = triggerRefresh,
                 state = pullState,
                 modifier = Modifier.fillMaxWidth().weight(1f).testTag("resource-pull-refresh"),
@@ -169,7 +180,7 @@ fun ResourceBrowserScreen(
                     ) {
                         itemsIndexed(state.items, key = { index, _ -> resourceKeys[index] }) { index, item ->
                             Box(Modifier.then(if (enableAnimations) Modifier.animateItem() else Modifier).then(Modifier.itemAppear(enableAnimations))) {
-                                ResourceCard(index, item, state.revision, previewLoader, onAction)
+                                ResourceCard(index, item, previewLoader, onAction)
                             }
                         }
                     }
@@ -183,18 +194,40 @@ fun ResourceBrowserScreen(
 }
 
 @Composable
+private fun ResourceSourceMenu(provider: ResourceBrowserProvider, onSelect: (ResourceBrowserProvider) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.testTag("resource-source")) {
+            Text(provider.displayName)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ResourceBrowserProvider.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.displayName) },
+                    leadingIcon = { RadioButton(selected = option == provider, onClick = null) },
+                    onClick = {
+                        expanded = false
+                        onSelect(option)
+                    },
+                    modifier = Modifier.testTag("resource-source-${option.name}"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ResourceCard(
     index: Int,
-    item: ResourceBrowserItem,
-    revision: Long,
+    item: ResourceItem,
     previewLoader: ResourcePreviewLoader,
     onAction: (ResourceBrowserAction) -> Unit,
 ) {
     val palette = LocalColorScheme.current.palette
     Column(
         Modifier.fillMaxWidth()
-            .background(palette.surfaceSunken, RoundedCornerShape(Corners.sm))
-            .border(1.dp, palette.borderSubtle, RoundedCornerShape(Corners.sm))
+            .background(palette.surfaceSunken, stylePanelShape(RoundedCornerShape(Corners.sm)))
+            .border(1.dp, palette.borderSubtle, stylePanelShape(RoundedCornerShape(Corners.sm)))
             .testTag("resource:$index:${item.id}")
             .padding(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.tight),
@@ -203,7 +236,7 @@ private fun ResourceCard(
             item.imageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl ->
                 LibraryPreviewImage(
                     source = imageUrl,
-                    revision = revision,
+                    revision = 0L,
                     imageTag = "resource-preview",
                     modifier = Modifier.size(84.dp),
                     loader = previewLoader,
@@ -221,14 +254,14 @@ private fun ResourceCard(
         item.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, color = palette.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        if (!item.bbsUrl.isNullOrBlank() || !item.downloadUrl.isNullOrBlank()) {
+        if (!item.bbsUrl.isNullOrBlank() || item.canDownload) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (!item.bbsUrl.isNullOrBlank()) {
                     TextButton(onClick = { onAction(ResourceBrowserAction.OpenLink(item)) }, modifier = Modifier.testTag("resource-open:$index")) {
                         Text(I18n.resourcebrowser.open())
                     }
                 }
-                if (!item.downloadUrl.isNullOrBlank()) {
+                if (item.canDownload) {
                     TextButton(onClick = { onAction(ResourceBrowserAction.Download(item)) }, modifier = Modifier.testTag("resource-download:$index")) {
                         Text(I18n.resourcebrowser.download())
                     }

@@ -2,23 +2,25 @@ package com.corrodinggames.rts.gameFramework;
 
 import java.util.ArrayList;
 
-/* Core music factory retained for legacy callers. Playback is provided by the Kool layer later. */
 public class AndroidMusicFactory extends MusicFactory {
     ArrayList playingPlayers = new ArrayList();
     boolean loaded = false;
 
     @Override
-    public Music a(String str) {
+    /* JADX INFO: renamed from: a */
+    public Music createMusic(String str) {
         return new AndroidMusic(str, this);
     }
 
     @Override
-    public MusicTrack a() {
+    /* JADX INFO: renamed from: a */
+    public MusicTrack createTrack() {
         return new AndroidMusicTrack(this);
     }
 
     @Override
-    public void a(MusicManager musicManager) {
+    /* JADX INFO: renamed from: a */
+    public void initialize(MusicManager musicManager) {
         this.musicManager = musicManager;
         if (this.loaded) {
             GameEngine.log("AndroidMusicFactory already loaded");

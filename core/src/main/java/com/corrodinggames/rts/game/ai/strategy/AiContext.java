@@ -63,7 +63,7 @@ public final class AiContext {
         List<BaseUnit> result = new ArrayList<>();
         for (BaseUnit unit : BaseUnit.bE) {
             if (!unit.isDead && unit.team != null && unit.team.teamId >= 0
-                    && team.c(unit.team) && unit.d(team) && !unit.t()) {
+                    && team.c(unit.team) && unit.isVisibleToTeam(team) && !unit.isUnselectable()) {
                 result.add(unit);
             }
         }
@@ -96,7 +96,7 @@ public final class AiContext {
      */
     public boolean canPlaceBuilding(UnitType type, float x, float y) {
         Objects.requireNonNull(type, "type");
-        return type.isBuildingUnit() && !type.w() && BaseBuilding.canBuildingBePlacedAt(type, x, y, team);
+        return type.isBuildingUnit() && !type.isLocked() && BaseBuilding.canBuildingBePlacedAt(type, x, y, team);
     }
 
     /**

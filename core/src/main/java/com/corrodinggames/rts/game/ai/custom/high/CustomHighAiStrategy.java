@@ -147,7 +147,7 @@ public final class CustomHighAiStrategy implements AiStrategy {
         for (OrderableUnit factory : units) {
             if (!(factory instanceof FactoryQueueInterface)) continue;
             FactoryQueueInterface queue = (FactoryQueueInterface) factory;
-            UnitType factoryType = factory.r();
+            UnitType factoryType = factory.getUnitType();
 
             if (factory instanceof SeaFactory) {
                 if (factory.getUpgradeLevel() >= 2) {

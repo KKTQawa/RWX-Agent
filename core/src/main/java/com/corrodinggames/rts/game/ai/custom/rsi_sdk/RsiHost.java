@@ -47,7 +47,7 @@ public final class RsiHost implements AiStrategy {
 
     @Override
     public void onStart(AiContext context, boolean restored) {
-        for (UnitType type : context.unitTypes()) types.put(type.v(), type);
+        for (UnitType type : context.unitTypes()) types.put(type.getUnitTypeId(), type);
         resourcePools = RsiWorld.resourcePools();
         strategy.onStart(world(context).view, restored);
         onStrategy(context, 0);

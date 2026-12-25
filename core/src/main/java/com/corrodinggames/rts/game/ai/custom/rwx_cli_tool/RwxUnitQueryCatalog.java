@@ -154,11 +154,11 @@ public final class RwxUnitQueryCatalog {
             this.type = type;
             this.id = safeTypeId(type);
             this.name = displayName(type);
-            this.price = type.c();
-            this.techLevel = type.g();
-            this.buildSeconds = buildSeconds(type.D());
+            this.price = type.getPriceCredits();
+            this.techLevel = type.getTechLevel();
+            this.buildSeconds = buildSeconds(type.getBuildSpeed());
             this.building = type.isBuildingUnit();
-            this.builder = type.l() || type.m();
+            this.builder = type.canMove() || type.canUnitAttack();
             BaseUnit prototype = prototype(type);
             this.maxHealth = prototype == null ? 0.0f : prototype.maxHealth;
             this.canAttack = prototype != null && prototype.canAttack();
@@ -235,7 +235,7 @@ public final class RwxUnitQueryCatalog {
         }
 
         public boolean isFactory() {
-            return type.isBuildingUnit() && !type.l();
+            return type.isBuildingUnit() && !type.canMove();
         }
     }
 
@@ -403,7 +403,7 @@ public final class RwxUnitQueryCatalog {
 
     private static int priceOf(UnitType type) {
         try {
-            return type.c();
+            return type.getPriceCredits();
         } catch (RuntimeException error) {
             return Integer.MAX_VALUE;
         }
@@ -607,7 +607,7 @@ public final class RwxUnitQueryCatalog {
     public static String safeTypeId(UnitType type) {
         if (type == null) return null;
         try {
-            return type.v();
+            return type.getUnitTypeId();
         } catch (RuntimeException error) {
             return null;
         }
@@ -624,7 +624,7 @@ public final class RwxUnitQueryCatalog {
 
     private static UnitMovementType safeMovement(UnitType type) {
         try {
-            return type.o();
+            return type.getMovementType();
         } catch (RuntimeException error) {
             return UnitMovementType.NONE;
         }
@@ -672,7 +672,7 @@ public final class RwxUnitQueryCatalog {
         if (type instanceof CustomUnitConfig) {
             rect = ((CustomUnitConfig) type).constructionFootprint;
         } else if (prototype instanceof BaseBuilding) {
-            rect = ((BaseBuilding) prototype).cc();
+            rect = ((BaseBuilding) prototype).getFootprint();
         }
         if (rect == null) return null;
         int width = Math.max(1, rect.c - rect.a + 1);
@@ -735,7 +735,7 @@ public final class RwxUnitQueryCatalog {
             String lowered = id.toLowerCase(Locale.ROOT);
             if (lowered.contains("extractor") || lowered.contains("fabricator")) return true;
         }
-        return type.p();
+        return type.placeOnlyOnResourcePool();
     }
 
     private static boolean isNuke(UnitType type) {
@@ -770,7 +770,7 @@ public final class RwxUnitQueryCatalog {
     public static List<AbstractUnitAction> actionsOf(UnitType type, int level) {
         if (type == null) return Collections.emptyList();
         try {
-            List<AbstractUnitAction> actions = type.a(Math.max(1, Math.min(3, level)));
+            List<AbstractUnitAction> actions = type.getActionsForLevel(Math.max(1, Math.min(3, level)));
             return actions == null ? Collections.emptyList() : actions;
         } catch (RuntimeException error) {
             return Collections.emptyList();
@@ -782,7 +782,7 @@ public final class RwxUnitQueryCatalog {
         if (type == null) return Collections.emptyList();
         String description;
         try {
-            description = type.f();
+            description = type.getUnitDescription();
         } catch (RuntimeException error) {
             return Collections.emptyList();
         }
@@ -804,7 +804,7 @@ public final class RwxUnitQueryCatalog {
     public static int safeTechLevel(UnitType type) {
         if (type == null) return 1;
         try {
-            return Math.max(1, Math.min(3, type.g()));
+            return Math.max(1, Math.min(3, type.getTechLevel()));
         } catch (RuntimeException error) {
             return 1;
         }

@@ -36,8 +36,8 @@ final class RsiWorld implements RsiView.Terrain {
         for (BaseUnit unit : context.visibleEnemies()) {
             if (unit.transportContainer != null || !visible(point(unit))) continue;
             targets.put(unit.objectId, unit);
-            RsiView.Contact seen = new RsiView.Contact(unit.objectId, unit.r().v(), point(unit),
-                    unit.r().isBuildingUnit(), unit.i(), unit.Q(), health(unit), context.tick());
+            RsiView.Contact seen = new RsiView.Contact(unit.objectId, unit.getUnitType().getUnitTypeId(), point(unit),
+                    unit.getUnitType().isBuildingUnit(), unit.i(), unit.isSubmerged(), health(unit), context.tick());
             contacts.put(unit.objectId, seen);
             memory.put(unit.objectId, seen);
         }
@@ -49,10 +49,10 @@ final class RsiWorld implements RsiView.Terrain {
             if (unit.team.teamId < 0 && unit.getResourceRate() > 0 && visible(point(unit))) {
                 targets.put(unit.objectId, unit);
                 salvage.put(unit.objectId, point(unit));
-            } else if (unit.team.teamId >= 0 && team.d(unit.team) && unit.d(team) && !unit.t()
+            } else if (unit.team.teamId >= 0 && team.d(unit.team) && unit.isVisibleToTeam(team) && !unit.isUnselectable()
                     && visible(point(unit))) {
-                allies.put(unit.objectId, new RsiView.Ally(unit.objectId, unit.team.teamId, unit.r().v(),
-                        point(unit), unit.r().isBuildingUnit(), health(unit), unit.buildProgress));
+                allies.put(unit.objectId, new RsiView.Ally(unit.objectId, unit.team.teamId, unit.getUnitType().getUnitTypeId(),
+                        point(unit), unit.getUnitType().isBuildingUnit(), health(unit), unit.buildProgress));
             }
         }
         memory.values().removeIf(c -> !contacts.containsKey(c.id())
@@ -73,8 +73,8 @@ final class RsiWorld implements RsiView.Terrain {
             boolean placement = kind == ActionKind.BUILD;
             UnitType product = placement && action.getAttachedUnitType() != null
                     ? action.getAttachedUnitType() : action.getUnitType();
-            String type = product == null ? null : product.v();
-            actions.add(new RsiView.Action(action.getActionIdString(), type, action.getPrice().a(),
+            String type = product == null ? null : product.getUnitTypeId();
+            actions.add(new RsiView.Action(action.getActionIdString(), type, action.getPrice().getCredits(),
                     available(action, unit) && action.canAfford(unit, false), placement, action.usesActionTarget(),
                     action.isQueuable(), kind, action.getActionType() == ActionType.targetGround));
             if (type != null && kind == ActionKind.PRODUCE && unit instanceof FactoryQueueInterface factory) {
@@ -83,8 +83,8 @@ final class RsiWorld implements RsiView.Terrain {
             }
         }
         UnitCommand current = unit.getCurrentWaypoint();
-        return new RsiView.Unit(unit.objectId, unit.r().v(), point(unit), unit.getMovementType().name(),
-                health(unit), unit.r().isBuildingUnit(), unit.r().m(), unit.canAttack(),
+        return new RsiView.Unit(unit.objectId, unit.getUnitType().getUnitTypeId(), point(unit), unit.getMovementType().name(),
+                health(unit), unit.getUnitType().isBuildingUnit(), unit.getUnitType().canUnitAttack(), unit.canAttack(),
                 unit.canExecuteMovementCommands(), unit.hasNoCurrentWaypoint(), unit.buildProgress >= 1,
                 unit.transportContainer == null ? -1 : unit.transportContainer.objectId,
                 unit instanceof TransportUnitInterface carrier && unit.canTransportUnits()
@@ -118,14 +118,14 @@ final class RsiWorld implements RsiView.Terrain {
         // CustomAction uses the display flag even for actions that go through the normal command queue.
         return action != null && action.getActionId() != null
                 && AbstractUnitAction.isActionIdSpecified(action.getActionId()) && !action.isAiDisabled(actor)
-                && (action instanceof CustomAction ? action.b(actor) : !action.isDisplayOnly())
+                && (action instanceof CustomAction ? action.isEnabled(actor) : !action.isDisplayOnly())
                 && action.getActionType() != ActionType.infoOnly
                 && action.getActionType() != ActionType.pingMap
-                && (action.getUnitType() == null || !action.getUnitType().w());
+                && (action.getUnitType() == null || !action.getUnitType().isLocked());
     }
 
     static boolean available(AbstractUnitAction action, OrderableUnit actor) {
-        return action.b(actor) && !action.isNotAvailable(actor)
+        return action.isEnabled(actor) && !action.isNotAvailable(actor)
                 && !(action.isQueuable() && GameEngine.getInstance().isDemo);
     }
 
@@ -173,7 +173,7 @@ final class RsiWorld implements RsiView.Terrain {
     public boolean canCarry(long carrier, long passenger) {
         OrderableUnit ship = own.get(carrier);
         OrderableUnit unit = own.get(passenger);
-        return ship != null && unit != null && ship != unit && ship.canTransportUnits() && ship.d(unit, false);
+        return ship != null && unit != null && ship != unit && ship.canTransportUnits() && ship.canLoadUnit(unit, false);
     }
 
     private static UnitMovementType movement(String name) {

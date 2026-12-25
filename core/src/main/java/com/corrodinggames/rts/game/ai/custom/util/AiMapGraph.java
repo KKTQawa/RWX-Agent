@@ -49,7 +49,7 @@ public final class AiMapGraph {
     public static AiMapGraph of(UnitMovementType movementType) {
         GameEngine engine = GameEngine.getInstance();
         if (engine == null || engine.tileMap == null || engine.pathfindingEngine == null) return null;
-        PathCostMap costMap = engine.pathfindingEngine.a(movementType);
+        PathCostMap costMap = engine.pathfindingEngine.getCostMap(movementType);
         if (costMap == null || costMap.d == null) return null;
         int slot = movementType.ordinal();
         AiMapGraph cached = CACHE[slot];
@@ -101,12 +101,12 @@ public final class AiMapGraph {
 
     /** 区域 id：> 0 有效，-1 该点被地形阻挡，-2 越界，-3 该移动类型没有区域表。 */
     public static short regionId(float worldX, float worldY, UnitMovementType movementType) {
-        return GameViewUtils.b(worldX, worldY, movementType);
+        return GameViewUtils.getIsolatedGroupId(worldX, worldY, movementType);
     }
 
     /** 区域 tile 数；0 表示无效（阻挡/越界/无表）。 */
     public static int regionSize(float worldX, float worldY, UnitMovementType movementType) {
-        return GameViewUtils.c(worldX, worldY, movementType);
+        return GameViewUtils.getGroupSize(worldX, worldY, movementType);
     }
 
     /** 两点是否在同一静态连通域（便宜的区域比较，等价于原版 isPathPossibleBetweenPoints）。 */
@@ -128,7 +128,7 @@ public final class AiMapGraph {
     public static boolean isLiquid(float worldX, float worldY) {
         MapTile tile = tileAt(worldX, worldY);
         if (tile != null && (tile.isWater || tile.isLava)) return true;
-        return GameViewUtils.d(worldX, worldY);
+        return GameViewUtils.isOverLiquid(worldX, worldY);
     }
 
     public static boolean isLava(float worldX, float worldY) {

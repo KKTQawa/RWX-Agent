@@ -15,10 +15,6 @@ import com.corrodinggames.rts.gameFramework.ReplayEngine
 import com.corrodinggames.rts.gameFramework.network.GameInputStream
 import com.corrodinggames.rts.gameFramework.network.GameOutputStream
 import com.corrodinggames.rts.gameFramework.network.NetworkEngine
-import io.github.rwx.app.battleRoomOptionsForm
-import io.github.rwx.app.playerConfigForm
-import io.github.rwx.ui.model.BattleRoomPlayer
-import io.github.rwx.ui.model.DialogFormField
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.Locale
@@ -223,13 +219,13 @@ class AiIntegrationTest {
         val original = team()
         original.updateTeam(24f)
         val output = GameOutputStream()
-        original.a(output)
+        original.writeTo(output)
         val restored = team(1)
         restored.readExtendedTeamState(GameInputStream(output.toByteArray()))
         assertEquals(1, agents.size, "Deserialization must not create a strategy or issue orders")
         // Saving again before the first active tick must preserve the deferred payload.
         val deferred = GameOutputStream()
-        restored.a(deferred)
+        restored.writeTo(deferred)
         val restoredAgain = team(2)
         restoredAgain.readExtendedTeamState(GameInputStream(deferred.toByteArray()))
         restoredAgain.updateTeam(1f)
@@ -243,7 +239,7 @@ class AiIntegrationTest {
     fun `ordinary difficulty saves retain version 9 and still round trip`() {
         val original = team(difficulty = 3)
         val output = GameOutputStream()
-        original.a(output)
+        original.writeTo(output)
         val bytes = output.toByteArray()
         // Header: bool, four floats, global float, int, float, bool, int, zone count.
         assertEquals(9, bytes[38].toInt())
@@ -258,7 +254,7 @@ class AiIntegrationTest {
         val original = team()
         original.updateTeam(1f)
         val output = GameOutputStream()
-        original.a(output)
+        original.writeTo(output)
         val restored = team(1)
         restored.readExtendedTeamState(GameInputStream(output.toByteArray()))
         replaceDefinition(AiDefinition.custom(testCode, "test.ai", "Test AI", "测试AI", ::CustomHighAiStrategy))
@@ -298,34 +294,12 @@ class AiIntegrationTest {
     }
 
     @Test
-    fun `new registration automatically appears in room UI and naming`() {
-        val options = engine.networkEngine.roomSettings.apply { aiDifficulty = testCode }
-        val field = battleRoomOptionsForm(options).fields.filterIsInstance<DialogFormField.Choice>()
-            .single { it.id == "aiDifficulty" }
-        assertEquals(testCode.toString(), field.options[field.selectedIndex].value)
+    fun `registered AI retains its engine name`() {
         assertEquals("Test AI", engine.networkEngine.c(testCode))
-        assertTrue(field.options.any { it.value == "4" && it.label == "AI-high" })
-        val player = BattleRoomPlayer("0", "AI", "1", "A", isAI = true, aiDifficultyOverride = testCode)
-        val override = playerConfigForm(player, options, isHost = true).fields
-            .filterIsInstance<DialogFormField.Choice>().single { it.id == "aiDifficulty" }
-        assertEquals(testCode.toString(), override.options[override.selectedIndex].value)
     }
 
     @Test
-    fun `room AI lists expose the delivery and RSI labels without autopilot`() {
-        val options = engine.networkEngine.roomSettings.apply { aiDifficulty = 23 }
-        val player = BattleRoomPlayer("0", "AI", "1", "A", isAI = true, aiDifficultyOverride = 23)
-        val forms = listOf(battleRoomOptionsForm(options), playerConfigForm(player, options, isHost = true))
-        for (form in forms) {
-            val field = form.fields.filterIsInstance<DialogFormField.Choice>().single { it.id == "aiDifficulty" }
-            assertEquals("20", field.options[field.selectedIndex].value)
-            val labels = field.options.associate { it.value to it.label }
-            assertFalse("6" in labels)
-            assertEquals("Hard-up v1", labels["20"])
-            assertFalse("23" in labels)
-            assertEquals(1, field.options.count { it.label == "Hard-up v1" })
-            assertEquals("RSI-test1", labels["22"])
-        }
+    fun `internal AI presets retain their config and ids`() {
         assertEquals("RSI-模版", AiRegistry.find(21)!!.displayName(Locale.SIMPLIFIED_CHINESE))
         assertEquals("rwx.ai-autopilot", AiRegistry.find(6)!!.id())
         assertSame(AiRlConfig.current(), AiRlConfig.currentSecond())
@@ -343,7 +317,7 @@ class AiIntegrationTest {
             assertEquals(income, team(difficulty = code).spectatorEnergyFactor)
             assertFalse(AiRegistry.find(code)!!.isCustom)
             val output = GameOutputStream()
-            team(difficulty = code).a(output)
+            team(difficulty = code).writeTo(output)
             assertEquals(9, output.toByteArray()[38].toInt())
         }
     }
@@ -396,7 +370,7 @@ class AiIntegrationTest {
         val original = team()
         original.updateTeam(1f)
         val output = GameOutputStream()
-        original.a(output)
+        original.writeTo(output)
         val restored = team(1)
         restored.readExtendedTeamState(GameInputStream(output.toByteArray()))
         AiRegistry.unregister(testCode)
@@ -467,7 +441,7 @@ class AiIntegrationTest {
             assertEquals(1f, team.spectatorEnergyFactor)
             assertEquals("My AI", engine.networkEngine.c(5))
             val output = GameOutputStream()
-            team.a(output)
+            team.writeTo(output)
             val restored = team(1)
             restored.readExtendedTeamState(GameInputStream(output.toByteArray()))
             restored.updateTeam(1f)

@@ -90,7 +90,7 @@ public final class UnitCommand {
         gameOutputStream.writeFloat(this.targetX);
         gameOutputStream.writeFloat(this.targetY);
         if (this.targetUnitId != -1) {
-            gameOutputStream.writeUnitId(this.targetUnitId);
+            gameOutputStream.writeLong(this.targetUnitId);
         } else {
             gameOutputStream.writeUnitIdOrNullBaseUnit(this.targetUnit);
         }
@@ -106,7 +106,7 @@ public final class UnitCommand {
     /* JADX INFO: renamed from: a */
     public void deserialize(GameInputStream gameInputStream) throws IOException {
         this.commandType = (UnitCommandType) gameInputStream.readEnumOrdinalOrNull(UnitCommandType.class);
-        this.buildUnitType = gameInputStream.q();
+        this.buildUnitType = gameInputStream.readUnitType();
         this.targetX = gameInputStream.readFloat();
         this.targetY = gameInputStream.readFloat();
         this.targetUnitId = gameInputStream.readUnitId();
@@ -135,7 +135,7 @@ public final class UnitCommand {
     /* JADX INFO: renamed from: c */
     public void resolveTargetUnitFromId() {
         if (this.targetUnitId != -1) {
-            this.targetUnit = GameObject.a(this.targetUnitId, true);
+            this.targetUnit = GameObject.getUnitById(this.targetUnitId, true);
             if (this.targetUnit == null) {
                 GameEngine.logColored("convertUnitIds failed");
                 if (this.commandType != null) {
@@ -147,13 +147,6 @@ public final class UnitCommand {
                 GameEngine.logColored("convertUnitIds: x:" + this.targetX + ", y:" + this.targetY);
             }
             this.targetUnitId = -1L;
-        }
-    }
-
-    public void resolveTargetUnitFromId(GameInputStream input) throws IOException {
-        if (this.targetUnitId != -1) {
-            this.targetUnit = (BaseUnit) input.resolveObjectId(this.targetUnitId, BaseUnit.class, true);
-            this.targetUnitId = -1;
         }
     }
 

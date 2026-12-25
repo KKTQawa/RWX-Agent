@@ -36,7 +36,7 @@ class RwxUnitQueryCommandsTest {
         // h() 会读取 UnitTypeEnum.ae（编辑器动作列表），因此必须先填注册表。
         previousUnitTypes = UnitTypeEnum.ae
         UnitTypeEnum.ae = ArrayList(UnitTypeEnum.values().toList())
-        UnitTypeEnum.values().forEach { type -> runCatching { type.h() } }
+        UnitTypeEnum.values().forEach { type -> runCatching { type.rebuildActionLists() } }
     }
 
     @AfterTest

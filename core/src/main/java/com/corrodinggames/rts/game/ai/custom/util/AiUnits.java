@@ -132,7 +132,7 @@ public final class AiUnits {
         int total = 0;
         for (OrderableUnit unit : units) {
             if (unit == null) continue;
-            if (unit.r() == type) total++;
+            if (unit.getUnitType() == type) total++;
             if (unit instanceof FactoryQueueInterface) total += ((FactoryQueueInterface) unit).h(type);
         }
         return total;
@@ -148,7 +148,7 @@ public final class AiUnits {
         List<OrderableUnit> result = new ArrayList<>();
         if (type == null || units == null) return result;
         for (OrderableUnit unit : units) {
-            if (unit != null && unit.r() == type) result.add(unit);
+            if (unit != null && unit.getUnitType() == type) result.add(unit);
         }
         return result;
     }
@@ -157,7 +157,7 @@ public final class AiUnits {
     public static OrderableUnit firstOfType(List<OrderableUnit> units, UnitType type) {
         if (type == null || units == null) return null;
         for (OrderableUnit unit : units) {
-            if (unit != null && unit.r() == type) return unit;
+            if (unit != null && unit.getUnitType() == type) return unit;
         }
         return null;
     }
@@ -166,8 +166,8 @@ public final class AiUnits {
     /** 是否战斗单位：非建筑、非运输、非建造者/采集者，且有攻击能力。 */
     public static boolean isCombatUnit(BaseUnit unit) {
         if (unit == null || unit.isDead || unit.bI()) return false;
-        UnitType type = unit.r();
-        if (type.m() || type.n()) return false;              // useAsBuilder / useAsHarvester
+        UnitType type = unit.getUnitType();
+        if (type.canUnitAttack() || type.isHarvester()) return false;              // useAsBuilder / useAsHarvester
         if (unit.canTransportUnits()) return false;
         return unit.canAttack();
     }
@@ -177,7 +177,7 @@ public final class AiUnits {
         if (units == null) return false;
         for (OrderableUnit unit : units) {
             if (!isCombatUnit(unit)) continue;
-            UnitMovementType unitMovement = unit.r().o();
+            UnitMovementType unitMovement = unit.getUnitType().getMovementType();
             if (unitMovement == movement) return true;
             if (movement == UnitMovementType.LAND && unitMovement == UnitMovementType.OVER_CLIFF) return true;
             if (movement == UnitMovementType.AIR && unitMovement == UnitMovementType.OVER_CLIFF_WATER) return true;

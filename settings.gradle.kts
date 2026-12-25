@@ -22,7 +22,7 @@ dependencyResolutionManagement {
 include(":core")
 include(":ui")
 include(":mod-api")
-include(":mod-tools")
+include(":builtin-mods:area-control")
 include(":slick2d-lwjgl3")
 include(":desktop")
 include(":android")

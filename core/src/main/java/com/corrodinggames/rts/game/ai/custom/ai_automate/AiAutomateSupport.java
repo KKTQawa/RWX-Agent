@@ -63,7 +63,7 @@ final class AiAutomateSupport {
         return combatUnit(unit, team)
                 && (unit.getMovementType() == com.corrodinggames.rts.game.units.UnitMovementType.LAND
                 || unit.getMovementType() == com.corrodinggames.rts.game.units.UnitMovementType.OVER_CLIFF)
-                && unit.r().v().toLowerCase(Locale.ROOT).contains("artillery");
+                && unit.getUnitType().getUnitTypeId().toLowerCase(Locale.ROOT).contains("artillery");
     }
 
     /** 火炮规则只接管 attack-move、guard-at 或空闲；巡逻与显式指令不碰。 */
@@ -103,7 +103,7 @@ final class AiAutomateSupport {
         float bestDistance = Float.POSITIVE_INFINITY;
         for (BaseUnit enemy : visible) {
             if (enemy.team == null || enemy.team.teamId < 0 || !team.c(enemy.team)
-                    || !enemy.d(team) || enemy.t() || !unit.b(enemy, true)
+                    || !enemy.isVisibleToTeam(team) || enemy.isUnselectable() || !unit.b(enemy, true)
                     || !unit.canEngageTargetWithMovement(enemy)) continue;
             float range = unit.getEngagementRange(enemy);
             float distance = distance(unit.posX, unit.posY, enemy.posX, enemy.posY);
@@ -203,10 +203,10 @@ final class AiAutomateSupport {
     /** 是否为我方固定炮塔（建筑 + 有武器 + 名字像炮塔或只对空）。 */
     static boolean isTurret(OrderableUnit unit) {
         if (unit == null || !unit.bI() || !unit.canAttack()) return false;
-        String id = unit.r().v() == null ? "" : unit.r().v().toLowerCase(Locale.ROOT);
+        String id = unit.getUnitType().getUnitTypeId() == null ? "" : unit.getUnitType().getUnitTypeId().toLowerCase(Locale.ROOT);
         if (id.contains("turret")) return true;
         if (airOnlyTurret(unit)) return true;
-        String name = unit.r().getUnitTypeDescriptionShort();
+        String name = unit.getUnitType().getUnitTypeDescriptionShort();
         return name != null && name.contains("炮塔");
     }
 
@@ -218,7 +218,7 @@ final class AiAutomateSupport {
 
     /** 炮塔等级：优先读单位 id 里的 {@code _t1/_t2/_t3}，读不到时退回科技等级。 */
     static int turretTier(OrderableUnit unit) {
-        String id = unit.r().v() == null ? "" : unit.r().v().toLowerCase(Locale.ROOT);
+        String id = unit.getUnitType().getUnitTypeId() == null ? "" : unit.getUnitType().getUnitTypeId().toLowerCase(Locale.ROOT);
         int index = id.lastIndexOf("_t");
         while (index >= 0 && index + 2 < id.length()) {
             char digit = id.charAt(index + 2);

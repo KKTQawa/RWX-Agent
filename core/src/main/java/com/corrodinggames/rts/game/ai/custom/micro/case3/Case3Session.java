@@ -141,10 +141,10 @@ public final class Case3Session extends AbstractCaseSession {
         if(count<1)throw new IllegalArgumentException("invalid_request: invalid_count");
         OrderableUnit factory=factory(args.get(1));
         UnitType type=UnitTypeEnum.getUnitTypeByName(args.get(3));
-        if(type==null||!targetTypes.contains(type.v()))return reject("produce",List.of(factory.objectId),args.get(3),"non_target_production","type_not_in_goal");
+        if(type==null||!targetTypes.contains(type.getUnitTypeId()))return reject("produce",List.of(factory.objectId),args.get(3),"non_target_production","type_not_in_goal");
         if(!MicroRuntime.alive(factory))throw new IllegalArgumentException("invalid_request: factory_destroyed");
-        int required=0;for(Map<String,Object> need:requirements)if(need.get("type").equals(type.v()))required=((Number)need.get("required")).intValue();
-        int gap=required-produced.getOrDefault(type.v(),0);
+        int required=0;for(Map<String,Object> need:requirements)if(need.get("type").equals(type.getUnitTypeId()))required=((Number)need.get("required")).intValue();
+        int gap=required-produced.getOrDefault(type.getUnitTypeId(),0);
         for(OrderableUnit candidate:factories.values())
             if(MicroRuntime.alive(candidate)&&candidate instanceof FactoryQueueInterface queue)gap-=queue.h(type);
         for(ProductionOrder pending:submittedProduction.values())if(pending.type==type)gap--;
@@ -152,21 +152,21 @@ public final class Case3Session extends AbstractCaseSession {
         AbstractUnitAction action=productionAction(factory,type);
         if(action==null)throw new IllegalArgumentException("invalid_request: factory_cannot_produce_type");
         UnitPrice price=action.getPrice();
-        if(!action.canAfford(factory,false)||!price.b(factory,count))
+        if(!action.canAfford(factory,false)||!price.canAffordScaled(factory,count))
             throw new IllegalArgumentException("invalid_request: insufficient_credits");
-        UnitPrice reserved=UnitPrice.a(price,count);
+        UnitPrice reserved=UnitPrice.multiply(price,count);
         for(ProductionOrder pending:submittedProduction.values()){
             if(pending.instruction.unit.team!=factory.team)continue;
-            reserved=UnitPrice.a(reserved,pending.instruction.unit==factory?pending.price:UnitPrice.a(pending.price.a()));
+            reserved=UnitPrice.add(reserved,pending.instruction.unit==factory?pending.price:UnitPrice.fromCredits(pending.price.getCredits()));
         }
-        if(!reserved.b(factory))
+        if(!reserved.canAfford(factory))
             throw new IllegalArgumentException("invalid_request: insufficient_credits");
-        if(!action.b(factory))throw new IllegalArgumentException("invalid_request: production_unavailable");
+        if(!action.isEnabled(factory))throw new IllegalArgumentException("invalid_request: production_unavailable");
         if(action instanceof QueueUnitAction build&&build.isHighPriority()
                 &&(long)factory.team.getNonBuildingUnitCountIncludingQueued()+submittedProduction.size()+count>factory.team.getUnitCap())
             throw new IllegalArgumentException("invalid_request: unit_cap");
         Instruction i=new Instruction();MicroRuntime.Request q=MicroRuntime.request();
-        i.request=q==null?0:q.seq;i.actor=factory.objectId;i.units=List.of(factory.objectId);i.kind="produce";i.unitType=type.v();i.unit=factory;
+        i.request=q==null?0:q.seq;i.actor=factory.objectId;i.units=List.of(factory.objectId);i.kind="produce";i.unitType=type.getUnitTypeId();i.unit=factory;
         for(int n=0;n<count;n++){
             var nativeCommand=engine.commandController.newCommandForTeam(factory.team);
             nativeCommand.addUnitToCommand(factory);nativeCommand.setActionId(action.getActionId());
@@ -175,7 +175,7 @@ public final class Case3Session extends AbstractCaseSession {
         }
         // `cost` is the real action price and `credits` the balance before it is paid; the scorer
         // uses them to tell how much earlier this order could have been placed.
-        emit(productionLog,map("kind","order","requestId",i.request,"event","accepted","factoryId",factory.objectId,"unitType",type.v(),
+        emit(productionLog,map("kind","order","requestId",i.request,"event","accepted","factoryId",factory.objectId,"unitType",type.getUnitTypeId(),
                 "count",count,"actionId",action.getActionIdString(),"cost",action.getCostAmount(),
                 "credits",factory.team==null?null:factory.team.credits));
         return "ok: submitted requestId="+i.request+" requested="+count;
@@ -192,7 +192,7 @@ public final class Case3Session extends AbstractCaseSession {
             OrderableUnit unit=ownUnit(id);
             if(unit==null||unit.team==null||unit.team.teamId!=Case3Transport.SELF_TEAM)
                 return reject("load",List.of(transport.objectId,id),id,"foreign_actor","unit_not_in_case");
-            if(!targetTypes.contains(unit.r().v()))return reject("load",List.of(id),id,"non_target_unit","not_a_target_unit");
+            if(!targetTypes.contains(unit.getUnitType().getUnitTypeId()))return reject("load",List.of(id),id,"non_target_unit","not_a_target_unit");
             if(unit.transportContainer!=null)throw new IllegalArgumentException("invalid_request: unit_already_loaded");
             if(!MicroRuntime.alive(unit))throw new IllegalArgumentException("invalid_request: unit_not_ready");
             units.add(unit);extra+=slots(unit);
@@ -259,7 +259,7 @@ public final class Case3Session extends AbstractCaseSession {
         List<OrderableUnit> actors=new ArrayList<>();
         for(String token:ids){
             OrderableUnit unit=ownUnit(Long.parseLong(token));
-            if(unit==null||!MicroRuntime.alive(unit)||unit.r()==null||!targetTypes.contains(unit.r().v()))
+            if(unit==null||!MicroRuntime.alive(unit)||unit.getUnitType()==null||!targetTypes.contains(unit.getUnitType().getUnitTypeId()))
                 throw new IllegalArgumentException("invalid_request: not_a_target_unit");
             if(unit.posX<minX||unit.posX>maxX||unit.posY<minY||unit.posY>maxY)
                 throw new IllegalArgumentException("invalid_request: unit_not_on_target_island");
@@ -356,7 +356,7 @@ public final class Case3Session extends AbstractCaseSession {
                 emit(transportLog,map("kind","flight","transportId",entry.getKey(),"event",flying?"takeoff":"landed",
                         "posZ",unit.posZ,"x",unit.posX,"y",unit.posY));
         }
-        for(String type:targetTypes){int own=0;for(BaseUnit unit:BaseUnit.bE)if(MicroRuntime.alive(unit)&&unit.team!=null&&unit.team.teamId==Case3Transport.SELF_TEAM&&unit.r()!=null&&type.equals(unit.r().v()))own++;
+        for(String type:targetTypes){int own=0;for(BaseUnit unit:BaseUnit.bE)if(MicroRuntime.alive(unit)&&unit.team!=null&&unit.team.teamId==Case3Transport.SELF_TEAM&&unit.getUnitType()!=null&&type.equals(unit.getUnitType().getUnitTypeId()))own++;
             if(own>produced.getOrDefault(type,0)){emit(productionLog,map("kind","order","event","completed","unitType",type,"count",own));produced.put(type,own);}}
         if(!goalReached&&Case3Transport.goalReached(meta,counts)){goalReached=true;goalReachedGameMs=engine.gameTimeMillis;
             emit(goalLog,map("kind","reached","gameMs",engine.gameTimeMillis,"tick",engine.currentTick,"counts",counts));run.end("success","target-delivered");return;}
@@ -374,7 +374,7 @@ public final class Case3Session extends AbstractCaseSession {
         Map<String,Object> s=stamp();
         int alive=0;for(OrderableUnit unit:transports.values())if(unit!=null&&MicroRuntime.alive(unit))alive++;
         s.putAll(map("status","ok","phase",run.phase,"task",run.config.task,"credits",engine.playerTeam==null?0:engine.playerTeam.credits,
-                "incomePerSecond",engine.playerTeam==null?0:engine.playerTeam.b(com.corrodinggames.rts.game.units.custom.condition.resources.Resource.D),
+                "incomePerSecond",engine.playerTeam==null?0:engine.playerTeam.b(com.corrodinggames.rts.game.units.custom.condition.resources.Resource.CREDITS),
                 "remainingGameMs",Math.max(0,run.config.gameLimitSeconds*1000-engine.gameTimeMillis),
                 "remainingWallMs",run.remainingWall()*1000,"transportAliveCount",alive,"transportCount",transports.size(),
                 "targetReached",goalReached,"outcome",run.outcome));
@@ -416,10 +416,10 @@ public final class Case3Session extends AbstractCaseSession {
                 queueSize=items==null?0:items.size();
                 if(items!=null)for(Object item:items){
                     Projectile build=(Projectile)item;
-                    if(build.unitType!=null)queue.add(map("unitType",build.unitType.v(),"count",build.launchDelay));
+                    if(build.unitType!=null)queue.add(map("unitType",build.unitType.getUnitTypeId(),"count",build.launchDelay));
                 }
             }
-            rows.add(map("factoryId",entry.getKey(),"factoryType",unit==null?null:unit.r().v(),"alive",unit!=null&&MicroRuntime.alive(unit),
+            rows.add(map("factoryId",entry.getKey(),"factoryType",unit==null?null:unit.getUnitType().getUnitTypeId(),"alive",unit!=null&&MicroRuntime.alive(unit),
                     "busy",unit!=null&&unit instanceof FactoryQueueInterface factory&&!factory.dy(),"queueSize",queueSize,"queue",queue));
         }
         Map<String,Object> s=stamp();s.putAll(map("status","ok","factories",rows,"producedCounts",produced,
@@ -430,7 +430,7 @@ public final class Case3Session extends AbstractCaseSession {
         Map<Long,List<Map<String,Object>>> pending=new HashMap<>();
         for(BaseUnit raw:BaseUnit.bE){
             if(!(raw instanceof OrderableUnit unit)||!MicroRuntime.alive(unit)||unit.team==null
-                    ||unit.team.teamId!=run.selfTeam||unit.transportContainer!=null||!targetTypes.contains(unit.r().v()))continue;
+                    ||unit.team.teamId!=run.selfTeam||unit.transportContainer!=null||!targetTypes.contains(unit.getUnitType().getUnitTypeId()))continue;
             UnitCommand waypoint=unit.getCurrentWaypoint();
             if(waypoint==null||waypoint.getCommandType()!=UnitCommandType.loadInto)continue;
             BaseUnit target=waypoint.getTargetUnit();
@@ -456,7 +456,7 @@ public final class Case3Session extends AbstractCaseSession {
         Map<String,Object> s=stamp();s.putAll(map("status","ok","transports",rows));return s;
     }
     private static Map<String,Object> cargoDetails(BaseUnit unit){
-        return map("id",unit.objectId,"type",unit.r().v(),"seats",slots(unit));
+        return map("id",unit.objectId,"type",unit.getUnitType().getUnitTypeId(),"seats",slots(unit));
     }
     public Map<String,Object> result() {
         Map<String,Object> s=state();

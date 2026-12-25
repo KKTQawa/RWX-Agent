@@ -85,7 +85,7 @@ public final class RwxWinCondition {
         }
         engine.waveSpawnMode = mode;
         // Every skirmish map uses one mode for both sides; keep them equal after the override.
-        engine.f = mode;
+        engine.defeatWaveMode = mode;
         GameEngine.log("RWX win condition: " + requested);
     }
 

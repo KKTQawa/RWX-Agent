@@ -60,10 +60,10 @@ public final class AiOrders {
     public boolean tryQueueUnit(UnitType type, OrderableUnit factory) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(factory, "factory");
-        if (type.isBuildingUnit() || type.w() || factory.team != context.team()
+        if (type.isBuildingUnit() || type.isLocked() || factory.team != context.team()
                 || factory.isDead || factory.canNotBeGivenOrdersByPlayer()) return false;
         AbstractUnitAction action = factory.getUnitAction(type);
-        if (action == null || action.isAiDisabled(factory) || !action.b(factory)
+        if (action == null || action.isAiDisabled(factory) || !action.isEnabled(factory)
                 || !action.canAfford(factory, false) || action.isNotAvailable(factory)
                 || (action.isQueuable() && GameEngine.getInstance().isDemo)) return false;
         context.command(factory).setActionId(action.getQueueId());
@@ -80,7 +80,7 @@ public final class AiOrders {
         if (builder.team != context.team() || builder.isDead || builder.canNotBeGivenOrdersByPlayer()
                 || !context.canPlaceBuilding(type, x, y)) return false;
         AbstractUnitAction action = builder.findActionForUnitType(type, true);
-        if (action == null || action.isAiDisabled(builder) || !action.b(builder)
+        if (action == null || action.isAiDisabled(builder) || !action.isEnabled(builder)
                 || !action.canAfford(builder, false) || action.isNotAvailable(builder)
                 || (action.isQueuable() && GameEngine.getInstance().isDemo)) return false;
         if (action.usesActionTarget()) {

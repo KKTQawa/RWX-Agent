@@ -164,7 +164,7 @@ public class GameSaver {
             gameOutputStream.writeBoolean(gameEngine.isDemo);
             gameOutputStream.beginBlockInternal("saveCompression", true);
             gameOutputStream.startBlock("customUnitsBlock");
-            CustomUnitConfig.a(gameOutputStream);
+            CustomUnitConfig.saveAll(gameOutputStream);
             gameOutputStream.endBlock("customUnitsBlock");
             gameOutputStream.startBlock("gameSetup");
             boolean z = gameEngine.networkEngine.networkGameActive || gameEngine.networkEngine.singleplayerServer
@@ -197,7 +197,7 @@ public class GameSaver {
             gameOutputStream.writeBoolean(gameEngine.tileMap.fogRenderActive);
             gameOutputStream.writeBoolean(gameEngine.missionEngine != null);
             if (gameEngine.missionEngine != null) {
-                gameEngine.missionEngine.a(gameOutputStream);
+                gameEngine.missionEngine.writeTo(gameOutputStream);
             }
             gameOutputStream.writeMagicShort();
             int i = -1;
@@ -225,14 +225,14 @@ public class GameSaver {
                 }
                 if (gameObject instanceof BaseUnit) {
                     BaseUnit baseUnit = (BaseUnit) gameObject;
-                    if (baseUnit.r() instanceof UnitTypeEnum) {
+                    if (baseUnit.getUnitType() instanceof UnitTypeEnum) {
                         gameOutputStream.writeByte(1);
-                        gameOutputStream.writeEnumOrdinal((Enum) baseUnit.r());
-                    } else if (baseUnit.r() instanceof CustomUnitConfig) {
+                        gameOutputStream.writeEnumOrdinal((Enum) baseUnit.getUnitType());
+                    } else if (baseUnit.getUnitType() instanceof CustomUnitConfig) {
                         gameOutputStream.writeByte(3);
-                        gameOutputStream.writeStringUTF(((CustomUnitConfig) baseUnit.r()).name);
+                        gameOutputStream.writeStringUTF(((CustomUnitConfig) baseUnit.getUnitType()).name);
                     } else {
-                        throw new IOException("Unhandled getUnitType on save:" + baseUnit.r().getClass().toString());
+                        throw new IOException("Unhandled getUnitType on save:" + baseUnit.getUnitType().getClass().toString());
                     }
                 } else {
                     gameOutputStream.writeByte(2);
@@ -254,13 +254,13 @@ public class GameSaver {
             }
             gameOutputStream.writeDebugMessage("Section: CurrentUnitId");
             gameOutputStream.writeLong(gameEngine.networkEngine.z());
-            gameEngine.formationEngine.a(gameOutputStream);
-            gameEngine.gameUI.a(gameOutputStream);
-            gameEngine.gameStatistics.a(gameOutputStream);
+            gameEngine.formationEngine.writeTo(gameOutputStream);
+            gameEngine.gameUI.writeTo(gameOutputStream);
+            gameEngine.gameStatistics.saveToStream(gameOutputStream);
             for (int i3 = 0; i3 < PlayerTeam.TEAM_NEUTRAL; i3++) {
                 PlayerTeam playerTeamK2 = PlayerTeam.k(i3);
                 if (playerTeamK2 != null) {
-                    playerTeamK2.a(gameOutputStream);
+                    playerTeamK2.writeTo(gameOutputStream);
                 }
             }
             gameOutputStream.writeMagicShort();
@@ -268,11 +268,11 @@ public class GameSaver {
                 if (gameOutputStream.isDebugStream()) {
                     String simpleName = gameObject2.getClass().getSimpleName();
                     if (gameObject2 instanceof BaseUnit) {
-                        simpleName = ((BaseUnit) gameObject2).r().getUnitTypeDescriptionShort();
+                        simpleName = ((BaseUnit) gameObject2).getUnitType().getUnitTypeDescriptionShort();
                     }
                     gameOutputStream.writeDebugMessage("Saving unit:" + simpleName + " (id" + gameObject2.objectId + ")");
                 }
-                gameObject2.a(gameOutputStream);
+                gameObject2.writeTo(gameOutputStream);
                 gameOutputStream.writeMagicShort();
             }
             gameOutputStream.endBlock("saveCompression");
@@ -337,28 +337,13 @@ public class GameSaver {
 
     /* JADX INFO: renamed from: a */
     public synchronized boolean readSaveFromStream(GameInputStream gameInputStream, boolean z, boolean z2, boolean z3) {
-        return readSaveFromStream(gameInputStream, z, z2, z3, false);
-    }
-
-    /**
-     * Local map switching restores editor state; ordinary, network and replay loads do not opt in.
-     */
-    public synchronized boolean readLocalMapSnapshot(GameInputStream gameInputStream) {
-        GameEngine engine = GameEngine.getInstance();
-        if (engine.isNetworkGameActive() || engine.replayEngine.j()) {
-            return false;
-        }
-        return readSaveFromStream(gameInputStream, false, false, false, true);
-    }
-
-    private boolean readSaveFromStream(GameInputStream gameInputStream, boolean z, boolean z2, boolean z3, boolean restoreLocalSandbox) {
         GameObject effectEmitter;
         PlayerTeam playerTeamK;
         GameEngine gameEngine = GameEngine.getInstance();
         try {
             PerformanceProfiler performanceProfiler = gameEngine.performanceProfiler;
             if (this.isProfilingEnabled) {
-                performanceProfiler.a(ProfilerSection.load_total);
+                performanceProfiler.beginSection(ProfilerSection.load_total);
             }
             ArrayList arrayList = null;
             if (z3) {
@@ -393,9 +378,9 @@ public class GameSaver {
                         gameInputStream.readBoolean();
                     }
                     if (i >= 23) {
-                        performanceProfiler.a(ProfilerSection.load_compression);
-                        gameInputStream.a("saveCompression", true);
-                        performanceProfiler.b(ProfilerSection.load_compression);
+                        performanceProfiler.beginSection(ProfilerSection.load_compression);
+                        gameInputStream.startBlockNamedWithCompression("saveCompression", true);
+                        performanceProfiler.endSection(ProfilerSection.load_compression);
                     }
                     if (i >= 54) {
                         gameInputStream.startBlockNamed("customUnitsBlock");
@@ -410,7 +395,7 @@ public class GameSaver {
                                 CustomUnitConfigParser.enableAllCustomUnits(true);
                             }
                         }
-                        gameInputStream.d("customUnitsBlock");
+                        gameInputStream.endBlock("customUnitsBlock");
                     }
                     Integer numValueOf = null;
                     Integer numValueOf2 = null;
@@ -431,7 +416,7 @@ public class GameSaver {
                         if ((gameEngine.replayEngine.j() || !gameEngine.networkEngine.networkGameActive) && !z3 && z5) {
                             GameEngine.log("Using game rules from save");
                             gameEngine.replayEngine.hasGameSetupRead = true;
-                            gameEngine.networkEngine.a(gameInputStream);
+                            gameEngine.networkEngine.readFromInputStream(gameInputStream);
                             com.corrodinggames.rts.gameFramework.mission.RwxMissionNukeRules.restoreSavedRules(!z4 && !z6);
                             numValueOf = Integer.valueOf(gameEngine.currentUnitCap);
                             numValueOf2 = Integer.valueOf(gameEngine.maxUnitCap);
@@ -440,7 +425,7 @@ public class GameSaver {
                                 gameEngine.networkEngine.singleplayerServer = true;
                             }
                         }
-                        gameInputStream.d("gameSetup");
+                        gameInputStream.endBlock("gameSetup");
                     }
                     gameEngine.remoteMapStream = null;
                     gameEngine.currentMapPath = normalizeDemoMapPath(FileHelper.fixPath(gameInputStream.readUTF()));
@@ -461,13 +446,7 @@ public class GameSaver {
                         gameEngine.currentMapPath = VariableScope.nullOrMissingString;
                         gameEngine.remoteMapStream = gameEngine.networkEngine.receivedCustomMapStream;
                     }
-                    // A worker's private filesystem path has no meaning in a different process/device.
-                    // The session has already verified this local map against the manifest digest.
-                    if (gameEngine.networkEngine.isMapViewer() && gameEngine.networkEngine.mapViewerMapPath != null) {
-                        gameEngine.currentMapPath = gameEngine.networkEngine.mapViewerMapPath;
-                        gameEngine.remoteMapStream = null;
-                    }
-                    performanceProfiler.a(ProfilerSection.load_map);
+                    performanceProfiler.beginSection(ProfilerSection.load_map);
                     if (z3) {
                         gameEngine.loadLevel(true, true, GameMode.normalSave);
                         if (GameEngine.isAndroidPlatform()) {
@@ -487,7 +466,7 @@ public class GameSaver {
                         Integer.valueOf(gameEngine.maxUnitCap);
                     }
                     synchronized (gameEngine) {
-                        performanceProfiler.b(ProfilerSection.load_map);
+                        performanceProfiler.endSection(ProfilerSection.load_map);
                         gameEngine.gameTimeMillis = gameInputStream.readInt();
                         float f = gameInputStream.readFloat();
                         float f2 = gameInputStream.readFloat();
@@ -501,16 +480,11 @@ public class GameSaver {
                         }
                         gameInputStream.readInt();
                         if (i >= 19) {
-                            gameInputStream.a("end of setup");
+                            gameInputStream.verifyMark("end of setup");
                         }
                         gameEngine.tileMap.readCursorSelectionBlockFromStream(gameInputStream);
                         if (i >= 86) {
                             boolean z8 = gameInputStream.readBoolean();
-                            if (restoreLocalSandbox) {
-                                // Restore before editor objects are created or discarded below.
-                                gameEngine.isGameStarted = z8;
-                                gameEngine.networkEngine.isSandboxMode = z8;
-                            }
                             boolean z9 = gameInputStream.readBoolean();
                             boolean z10 = gameInputStream.readBoolean();
                             boolean z11 = gameInputStream.readBoolean();
@@ -524,12 +498,12 @@ public class GameSaver {
                             if (gameEngine.missionEngine == null) {
                                 GameEngine.log("gameSaver", "making new mission engine on load, this shouldn't happen");
                                 gameEngine.missionEngine = new MissionEngine();
-                                gameEngine.missionEngine.a(false);
+                                gameEngine.missionEngine.loadMap(false);
                             }
-                            gameEngine.missionEngine.a(gameInputStream);
+                            gameEngine.missionEngine.read(gameInputStream);
                         }
                         if (i >= 19) {
-                            gameInputStream.a("start of teams");
+                            gameInputStream.verifyMark("start of teams");
                         }
                         GameEngine.log("gameSaver", "loading teams");
                         PlayerTeam[] playerTeamArr = new PlayerTeam[PlayerTeam.TEAM_ALLIES];
@@ -601,7 +575,7 @@ public class GameSaver {
                                     if (playerTeamK2 != null && playerTeamK2 != playerTeamK2) {
                                         playerTeamK2.c("Transfering team stats");
                                         playerTeamK2.credits = playerTeamK2.credits;
-                                        playerTeamK2.getCustomResources().a(playerTeamK2.getCustomResources());
+                                        playerTeamK2.getCustomResources().copyFrom(playerTeamK2.getCustomResources());
                                     }
                                 }
                             } else if (z && !gameEngine.replayEngine.j()) {
@@ -638,11 +612,11 @@ public class GameSaver {
                                 }
                             }
                         }
-                        for (GameObject o : GameObject.dK()) {
-                            o.removeForWorldReset();
+                        for (GameObject o : GameObject.commitAndGetGameObjects()) {
+                            o.remove();
                         }
                         if (gameEngine.isMissionActive()) {
-                            for (GameObject gameObject : GameObject.dK()) {
+                            for (GameObject gameObject : GameObject.commitAndGetGameObjects()) {
                                 if (gameObject.objectId == 0) {
                                     if (gameObject instanceof BaseUnit) {
                                         GameEngine.log("object: " + ((BaseUnit) gameObject).getUnitShortName());
@@ -672,7 +646,7 @@ public class GameSaver {
                                         z14 = true;
                                     }
                                 } else {
-                                    effectEmitter = unitTypeEnum.a();
+                                    effectEmitter = unitTypeEnum.createUnitInstance();
                                 }
                             } else if (b == 3) {
                                 String utf2 = gameInputStream.readUTF();
@@ -689,7 +663,7 @@ public class GameSaver {
                                         throw new RuntimeException("Could not find custom unit:" + utf2 + " and missingPlaceHolder is null");
                                     }
                                 }
-                                UnitType unitTypeC = CustomUnitConfig.c(customUnitConfigFindConfigByName);
+                                UnitType unitTypeC = CustomUnitConfig.getUnitTypeOverride(customUnitConfigFindConfigByName);
                                 if (unitTypeC != null) {
                                     if (unitTypeC instanceof CustomUnitConfig) {
                                         customUnitConfigFindConfigByName = (CustomUnitConfig) unitTypeC;
@@ -697,7 +671,7 @@ public class GameSaver {
                                         GameEngine.logColored("replacement not a custom unit:" + unitTypeC.getUnitTypeDescriptionShort());
                                     }
                                 }
-                                effectEmitter = customUnitConfigFindConfigByName.a();
+                                effectEmitter = customUnitConfigFindConfigByName.createUnitInstance();
                             } else if (b == 2) {
                                 byte b2 = gameInputStream.readByte();
                                 if (b2 == 1) {
@@ -719,7 +693,7 @@ public class GameSaver {
                                     GameEngine.logColored(((BaseUnit) effectEmitter).getUnitDebugDetails());
                                 }
                             }
-                            GameObject.dL();
+                            GameObject.commitAllPendingChanges();
                         }
                         if (i >= 3) {
                             long j = gameInputStream.readLong();
@@ -732,13 +706,13 @@ public class GameSaver {
                             gameEngine.networkEngine.a(100000L);
                         }
                         if (i >= 24) {
-                            gameEngine.formationEngine.a(gameInputStream);
+                            gameEngine.formationEngine.readFromInputStream(gameInputStream);
                         }
                         if (i >= 4) {
-                            gameEngine.gameUI.a(gameInputStream, z3);
+                            gameEngine.gameUI.readFromInputStream(gameInputStream, z3);
                         }
                         if (i >= 57) {
-                            gameEngine.gameStatistics.a(gameInputStream, z3);
+                            gameEngine.gameStatistics.loadFromStream(gameInputStream, z3);
                         }
                         if (i >= 7) {
                             for (int i10 = 0; i10 < i3; i10++) {
@@ -765,45 +739,40 @@ public class GameSaver {
                         } else if (i >= 2) {
                         }
                         if (i >= 10) {
-                            gameInputStream.a("Pre-unit data");
+                            gameInputStream.verifyMark("Pre-unit data");
                         }
-                        performanceProfiler.a(ProfilerSection.load_units);
-                        TransactionalArrayList<GameObject> transactionalArrayListDK = GameObject.dK();
+                        performanceProfiler.beginSection(ProfilerSection.load_units);
+                        TransactionalArrayList<GameObject> transactionalArrayListDK = GameObject.commitAndGetGameObjects();
                         GameEngine.log("gameSaver", "Loading unit data for " + transactionalArrayListDK.size() + " objects.");
                         for (GameObject gameObject2 : transactionalArrayListDK) {
-                            gameObject2.a(gameInputStream);
+                            gameObject2.readFromInputStream(gameInputStream);
                             if (i >= 10) {
-                                gameInputStream.a("post unit: " + gameObject2.getClass().toString() + " with id:" + gameObject2.objectId);
+                                gameInputStream.verifyMark("post unit: " + gameObject2.getClass().toString() + " with id:" + gameObject2.objectId);
                             }
                         }
-                        if (gameEngine.missionEngine != null && gameEngine.missionEngine.linkedWorldState != null)
-                            gameEngine.missionEngine.linkedWorldState.reconcileUnits();
-                        if (gameEngine.networkEngine.linkedTransferAuthority != null && gameEngine.missionEngine != null
-                                && gameEngine.missionEngine.linkedWorldState != null)
-                            gameEngine.networkEngine.linkedTransferAuthority.rebind(gameEngine.missionEngine.linkedWorldState);
                         GameEngine.log("gameSaver", "Loading unit data done.");
-                        performanceProfiler.b(ProfilerSection.load_units);
+                        performanceProfiler.endSection(ProfilerSection.load_units);
                         if (z14) {
-                            for (GameObject gameObject3 : GameObject.dK()) {
+                            for (GameObject gameObject3 : GameObject.commitAndGetGameObjects()) {
                                 if (gameObject3 instanceof BaseUnit) {
                                     BaseUnit baseUnit = (BaseUnit) gameObject3;
-                                    if (!gameEngine.replayEngine.j() && !gameEngine.isGameStarted && baseUnit.r() == UnitTypeEnum.editorOrBuilder) {
+                                    if (!gameEngine.replayEngine.j() && !gameEngine.isGameStarted && baseUnit.getUnitType() == UnitTypeEnum.editorOrBuilder) {
                                         baseUnit.removeFromGame();
                                     }
                                 }
                             }
                         }
                         if (i >= 23) {
-                            gameInputStream.d("saveCompression");
+                            gameInputStream.endBlock("saveCompression");
                         }
                         if (i >= 19) {
-                            gameInputStream.a("End of Save");
+                            gameInputStream.verifyMark("End of Save");
                             gameInputStream.readUTF();
                         }
                         GameEngine.log("gameSaver", "Checking for ID overlaps");
                         int i11 = 0;
                         if (1 != 0) {
-                            GameObject[] gameObjectArrA = GameObject.fastGameObjectList.a();
+                            GameObject[] gameObjectArrA = GameObject.fastGameObjectList.getElements();
                             int size = GameObject.fastGameObjectList.size();
                             for (int i12 = 0; i12 < size; i12++) {
                                 GameObject gameObject4 = gameObjectArrA[i12];
@@ -837,8 +806,8 @@ public class GameSaver {
                             }
                         }
                         GameEngine.log("gameSaver", "Fixing map cost.");
-                        gameEngine.pathfindingEngine.a((OrderableUnit) null);
-                        gameEngine.pathfindingEngine.b();
+                        gameEngine.pathfindingEngine.updateCostsForUnit((OrderableUnit) null);
+                        gameEngine.pathfindingEngine.updateUnitProximityCosts();
                         GameEngine.log("gameSaver", "Fixing map cost done.");
                         PlayerTeam.markAllTeamsReady();
                         for (int i14 = 0; i14 < PlayerTeam.TEAM_NEUTRAL; i14++) {
@@ -863,14 +832,14 @@ public class GameSaver {
                             gameEngine.gameUI.clearSelection();
                             Iterator it4 = arrayList.iterator();
                             while (it4.hasNext()) {
-                                BaseUnit baseUnitA = GameObject.a(((Long) it4.next()).longValue(), true);
+                                BaseUnit baseUnitA = GameObject.getUnitById(((Long) it4.next()).longValue(), true);
                                 if (baseUnitA != null) {
                                     gameEngine.gameUI.addToSelection(baseUnitA);
                                 }
                             }
                         }
                         if (gameEngine.isMissionActive()) {
-                            for (GameObject gameObject6 : GameObject.dK()) {
+                            for (GameObject gameObject6 : GameObject.commitAndGetGameObjects()) {
                                 if (gameObject6.objectId == 0) {
                                     if (gameObject6 instanceof BaseUnit) {
                                         GameEngine.log("object: " + ((BaseUnit) gameObject6).getUnitShortName());
@@ -886,7 +855,7 @@ public class GameSaver {
                             gameEngine.replayEngine.a(z3);
                         }
                         if (this.isProfilingEnabled) {
-                            performanceProfiler.b(ProfilerSection.load_total);
+                            performanceProfiler.endSection(ProfilerSection.load_total);
                             performanceProfiler.a(true, true);
                         }
                     }
@@ -907,11 +876,11 @@ public class GameSaver {
         } catch (Exception e4) {
             e4.printStackTrace();
             GameEngine.log("Save load error, clearing all units");
-            for (GameObject gameObject7 : GameObject.dK()) {
+            for (GameObject gameObject7 : GameObject.commitAndGetGameObjects()) {
                 if (gameObject7.objectId == 0) {
                     gameObject7.objectId = gameEngine.networkEngine.y();
                 }
-                gameObject7.removeForWorldReset();
+                gameObject7.remove();
             }
             throw new RuntimeException(e4);
         }
@@ -966,9 +935,9 @@ public class GameSaver {
         }
         if (this.lastAutosaveTick + 300000 < gameEngine.gameTimeMillis) {
             this.lastAutosaveTick = gameEngine.gameTimeMillis;
-            long jA = PerformanceProfiler.a();
+            long jA = PerformanceProfiler.getCurrentTimeNanos();
             performAutosave();
-            GameEngine.log("Autosaved (" + PerformanceProfiler.a(PerformanceProfiler.a(jA)) + ")");
+            GameEngine.log("Autosaved (" + PerformanceProfiler.formatMillis(PerformanceProfiler.getElapsedMillisSince(jA)) + ")");
         }
     }
 

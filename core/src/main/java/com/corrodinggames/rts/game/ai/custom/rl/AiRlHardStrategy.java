@@ -333,7 +333,7 @@ public final class AiRlHardStrategy implements AiStrategy {
             for (var candidate : advancedWeights.entrySet()) {
                 AbstractUnitAction action = factory.getUnitAction(candidate.getKey());
                 if (action != null && !action.isAiDisabled(factory) && !action.isNotAvailable(factory)) {
-                    weights.put(candidate.getKey().v().toLowerCase(java.util.Locale.ROOT), candidate.getValue());
+                    weights.put(candidate.getKey().getUnitTypeId().toLowerCase(java.util.Locale.ROOT), candidate.getValue());
                 }
             }
         }
@@ -427,7 +427,7 @@ public final class AiRlHardStrategy implements AiStrategy {
             UnitType type = byName.get(entry.getKey());
             if (type == null || type.isBuildingUnit()) continue;
             // 只挑战斗单位：建造者、运输、采集类留给原版 AI
-            if (type.l()) continue;
+            if (type.canMove()) continue;
             if (BaseUnit.findAttackDamageSource(type) instanceof OrderableUnit source
                     && source.canTransportUnits()) continue;
             if (factory.getUnitAction(type) == null) continue;
@@ -463,7 +463,7 @@ public final class AiRlHardStrategy implements AiStrategy {
                 if (type == null || type.isBuildingUnit()) continue;
                 if (unit.getUnitAction(type) != null) feasible.add(entry.getKey());
             }
-            System.out.println("RWX_RL_FACTORY " + unit.r().v()
+            System.out.println("RWX_RL_FACTORY " + unit.getUnitType().getUnitTypeId()
                     + " feasible=[" + String.join(", ", feasible) + "]");
         }
     }
@@ -477,7 +477,7 @@ public final class AiRlHardStrategy implements AiStrategy {
         if (upgradeTimer < FABRICATOR_UPGRADE_INTERVAL || context.credits() < FABRICATOR_UPGRADE_CREDITS
                 || context.tick() < AiBuildingScoreTable.FABRICATOR_SURPLUS_START_TICK) return;
         for (OrderableUnit unit : context.ownUnits()) {
-            String name = unit.r().v();
+            String name = unit.getUnitType().getUnitTypeId();
             if (unit.buildProgress >= 1f && ("fabricatorT1".equals(name) || "fabricatorT2".equals(name))
                     && context.orders().tryUpgrade(unit, null)) {
                 upgradeTimer = 0f;
@@ -582,7 +582,7 @@ public final class AiRlHardStrategy implements AiStrategy {
     private static int countOwn(List<OrderableUnit> own, String typeName) {
         int count = 0;
         for (OrderableUnit unit : own) {
-            String name = unit.r().v();
+            String name = unit.getUnitType().getUnitTypeId();
             if (name.equalsIgnoreCase(typeName)) {
                 count++;
             } else if (typeName.toLowerCase(java.util.Locale.ROOT).matches(".*t[0-9]$") == false
@@ -596,7 +596,7 @@ public final class AiRlHardStrategy implements AiStrategy {
     private static Map<String, UnitType> typesByName(AiContext context) {
         Map<String, UnitType> result = new HashMap<>();
         for (UnitType type : context.unitTypes()) {
-            result.put(type.v().toLowerCase(java.util.Locale.ROOT), type);
+            result.put(type.getUnitTypeId().toLowerCase(java.util.Locale.ROOT), type);
         }
         return result;
     }
@@ -627,6 +627,6 @@ public final class AiRlHardStrategy implements AiStrategy {
 
     @SuppressWarnings("unused")
     private static Comparator<UnitType> byName() {
-        return Comparator.comparing(UnitType::v);
+        return Comparator.comparing(UnitType::getUnitTypeId);
     }
 }

@@ -33,7 +33,7 @@ class RwxThreatQueryTest {
         override fun canAttackFlyingUnits() = air
         override fun canAttackSurfaceUnits() = surface
         override fun canAttackSubmergedUnits() = submerged
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
     }
 
     @BeforeTest

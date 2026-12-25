@@ -149,7 +149,7 @@ public class GameInputStream {
         if (utf.equals(VariableScope.nullOrMissingString)) {
             return null;
         }
-        return AnimationTag.c(utf);
+        return AnimationTag.getOrCreate(utf);
     }
 
     /* JADX INFO: renamed from: n */
@@ -159,24 +159,12 @@ public class GameInputStream {
 
     /* JADX INFO: renamed from: a */
     public GameObject readGameObject(Class clazz) throws IOException {
-        return resolveObjectId(readUnitId(), clazz, false);
-    }
-
-    public GameObject resolveObjectId(long id, Class clazz, boolean expected) throws IOException {
-        return GameObject.a(id, clazz, expected);
-    }
-
-    public boolean strictUnitTypes() {
-        return false;
-    }
-
-    public int collectionSize(int size) throws IOException {
-        return size;
+        return GameObject.getObjectById(this.currentDataInput.readLong(), clazz, false);
     }
 
     /* JADX INFO: renamed from: a */
     public void readGameObjectList(FastArrayList fastArrayList, Class cls) throws IOException {
-        int i = collectionSize(readInt());
+        int i = readInt();
         for (int i2 = 0; i2 < i; i2++) {
             GameObject gameObject = readGameObject(cls);
             if (gameObject != null) {
@@ -192,12 +180,12 @@ public class GameInputStream {
 
     /* JADX INFO: renamed from: a */
     public BaseUnit readBaseUnit(ConnectionStatus connectionStatus) throws IOException {
-        return (BaseUnit) resolveObjectId(readUnitId(), BaseUnit.class, connectionStatus == ConnectionStatus.EXPECTED);
+        return GameObject.getUnitById(this.currentDataInput.readLong(), connectionStatus == ConnectionStatus.EXPECTED);
     }
 
     /* JADX INFO: renamed from: p */
     public OrderableUnit readOrderableUnit() throws IOException {
-        return (OrderableUnit) resolveObjectId(readUnitId(), OrderableUnit.class, false);
+        return GameObject.getOrderableUnitById(this.currentDataInput.readLong(), false);
     }
 
     /* JADX INFO: renamed from: b */
@@ -214,7 +202,8 @@ public class GameInputStream {
         return (Enum) enumConstants[i];
     }
 
-    public UnitType q() throws IOException {
+    /* JADX INFO: renamed from: q */
+    public UnitType readUnitType() throws IOException {
         int i = this.currentDataInput.readInt();
         if (i == -1) {
             return null;
@@ -223,13 +212,10 @@ public class GameInputStream {
             String utf = readUTF();
             CustomUnitConfig customUnitConfigFindConfigByName = CustomUnitConfig.findConfigByName(utf);
             if (customUnitConfigFindConfigByName == null) {
-                if (strictUnitTypes()) throw new IOException("Unknown custom unit type: " + utf);
                 NetworkEngine.reportDesync("readUnitType: Could not find customUnitMetadata:" + utf);
             }
-            UnitType unitTypeC = CustomUnitConfig.c(customUnitConfigFindConfigByName);
+            UnitType unitTypeC = CustomUnitConfig.getUnitTypeOverride(customUnitConfigFindConfigByName);
             if (unitTypeC != null) {
-                if (strictUnitTypes() && unitTypeC != customUnitConfigFindConfigByName)
-                    throw new IOException("Custom unit replacement is incompatible with transfer");
                 if (unitTypeC instanceof CustomUnitConfig) {
                     customUnitConfigFindConfigByName = (CustomUnitConfig) unitTypeC;
                 } else {
@@ -240,7 +226,6 @@ public class GameInputStream {
         }
         Object[] enumConstants = UnitTypeEnum.class.getEnumConstants();
         if (i < 0 || i >= enumConstants.length) {
-            if (strictUnitTypes()) throw new IOException("Unknown unit type");
             NetworkEngine.reportDesync("readUnitType:" + i + " is out of range for UnitType");
             return null;
         }
@@ -266,7 +251,7 @@ public class GameInputStream {
     public byte[] readBytesWithLength() throws IOException {
         int i;
         int i2 = 0;
-        int i3 = collectionSize(readInt());
+        int i3 = readInt();
         byte[] bArr = new byte[i3];
         while (i2 < i3 && (i = this.currentDataInput.read(bArr, i2, i3 - i2)) != -1) {
             i2 += i;
@@ -284,7 +269,8 @@ public class GameInputStream {
         return this.currentDataInput.readShort();
     }
 
-    public void a(String str) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void verifyMark(String str) throws IOException {
         if (readShortValue() != 12345) {
             NetworkEngine.reportDesync("Mark wasn't read for:" + str);
             if (GameEngine.getInstance().isMissionActive()) {
@@ -300,30 +286,33 @@ public class GameInputStream {
 
     /* JADX INFO: renamed from: b */
     public void startBlockNamed(String str) throws IOException {
-        a(str, false);
+        startBlockNamedWithCompression(str, false);
     }
 
     /* JADX INFO: renamed from: x */
     public String startBlockAndGetName() throws IOException {
-        return a(false, false);
+        return readBlockHeader(false, false);
     }
 
-    public void a(String str, boolean z) throws IOException {
-        a(str, z, false);
+    /* JADX INFO: renamed from: a */
+    public void startBlockNamedWithCompression(String str, boolean z) throws IOException {
+        startBlockExpected(str, z, false);
     }
 
-    public void a(String str, boolean z, boolean z2) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void startBlockExpected(String str, boolean z, boolean z2) throws IOException {
         if (this.protocolVersion < 11) {
             GameEngine.log("Skipping start block:" + str);
             return;
         }
-        String strA = a(z, z2);
+        String strA = readBlockHeader(z, z2);
         if (!strA.equals(str)) {
             GameEngine.log("InputNetStream:endBlock", "Name does not match: expected:" + str + " , got:" + strA);
         }
     }
 
-    public byte[] c(String str) throws IOException {
+    /* JADX INFO: renamed from: c */
+    public byte[] readBlockRaw(String str) throws IOException {
         String utf = this.currentDataInput.readUTF();
         if (!utf.equals(str)) {
             GameEngine.log("getBlockRaw", "Name does not match: expected:" + str + " , got:" + utf);
@@ -331,7 +320,8 @@ public class GameInputStream {
         return readBytesWithLength();
     }
 
-    public String a(boolean z, boolean z2) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public String readBlockHeader(boolean z, boolean z2) throws IOException {
         if (this.protocolVersion < 11) {
             GameEngine.log("Skipping start block: startBlockAndGetName()");
             return "<skipped>";
@@ -344,7 +334,8 @@ public class GameInputStream {
         return utf;
     }
 
-    public void d(String str) {
+    /* JADX INFO: renamed from: d */
+    public void endBlock(String str) {
         if (this.protocolVersion < 11) {
             GameEngine.log("Skipping end block:" + str);
             return;
@@ -360,7 +351,8 @@ public class GameInputStream {
         }
     }
 
-    public PointF y() throws IOException {
+    /* JADX INFO: renamed from: y */
+    public PointF readPointFNullable() throws IOException {
         if (!readBoolean()) {
             return null;
         }

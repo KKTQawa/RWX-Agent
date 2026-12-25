@@ -10,8 +10,9 @@ import io.github.rwx.di.coreModule
 import io.github.rwx.di.desktopModule
 import io.github.rwx.i18n.LocaleSettings
 import io.github.rwx.logger
+import io.github.rwx.mod.registry.ModFrontendBridge
 import io.github.rwx.render.canvas.GameFontMetrics
-import io.github.rwx.render.frame.GameViewport
+import io.github.rwx.geometry.Viewport
 import io.github.rwx.session.GameSession
 import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
@@ -21,6 +22,7 @@ import java.util.concurrent.locks.LockSupport
 internal object HeadlessDesktopRunner {
     fun run(options: AppOptions) {
         System.setProperty("java.awt.headless", "true")
+        ModFrontendBridge.install(null)
         // The batch runner skips installApp(), so the run-level win condition has to be installed
         // here; otherwise --win-condition would silently do nothing in --map/--ticks mode.
         RwxWinCondition.install(options.winCondition)
@@ -36,7 +38,7 @@ internal object HeadlessDesktopRunner {
                 val hook = Thread({ stopping.set(true); session.close() }, "headless-desktop-shutdown")
                 Runtime.getRuntime().addShutdownHook(hook)
                 try {
-                    val viewport = GameViewport(640, 480)
+                    val viewport = Viewport(640, 480)
                     session.preload(viewport)
                     val replay = options.autoReplay
                     val server = options.joinServer

@@ -62,7 +62,7 @@ public abstract class UnitBuildStrategy {
     /* JADX INFO: renamed from: c */
     public float getUnitPriority(UnitType unitType) {
         if (!this.rwxWeightOverride.isEmpty() && unitType != null) {
-            Float weight = this.rwxWeightOverride.get(unitType.v().toLowerCase(java.util.Locale.ROOT));
+            Float weight = this.rwxWeightOverride.get(unitType.getUnitTypeId().toLowerCase(java.util.Locale.ROOT));
             if (weight != null) {
                 // 权重是**相对原版 10.0 的倍率**，不是绝对值：1.0 = 与原版同权，
                 // 未被配置覆盖的单位仍是 10.0。这样全 1.0 的策略表与原版逐位等价。
@@ -134,7 +134,7 @@ public abstract class UnitBuildStrategy {
             if (sb.length() > 0) {
                 sb.append(", ");
             }
-            sb.append(priority.unitType.v()).append('=').append(priority.priority);
+            sb.append(priority.unitType.getUnitTypeId()).append('=').append(priority.priority);
         }
         System.out.println("RWX_RL_MIX " + this.strategyName
                 + " n=" + this.unitPriorities.size()
@@ -157,7 +157,7 @@ public abstract class UnitBuildStrategy {
         if (unitMovementType == null) {
             return true;
         }
-        UnitMovementType unitMovementTypeO = unitType.o();
+        UnitMovementType unitMovementTypeO = unitType.getMovementType();
         if (unitMovementTypeO == UnitMovementType.OVER_CLIFF) {
             unitMovementTypeO = UnitMovementType.LAND;
         }
@@ -179,7 +179,7 @@ public abstract class UnitBuildStrategy {
         float f = 0.0f;
         int i2 = 0;
         for (UnitBuildPriority unitBuildPriority : this.unitPriorities) {
-            if (matchesMovementType(unitBuildPriority.unitType, unitMovementType) && (i == -1 || unitBuildPriority.unitType.c() <= i)) {
+            if (matchesMovementType(unitBuildPriority.unitType, unitMovementType) && (i == -1 || unitBuildPriority.unitType.getPriceCredits() <= i)) {
                 f += unitBuildPriority.priority;
                 i2++;
             }
@@ -190,7 +190,7 @@ public abstract class UnitBuildStrategy {
         float fRandomFloatInRange = Utility.randomFloatInRange(0.0f, f);
         float f2 = 0.0f;
         for (UnitBuildPriority unitBuildPriority2 : this.unitPriorities) {
-            if (matchesMovementType(unitBuildPriority2.unitType, unitMovementType) && (i == -1 || unitBuildPriority2.unitType.c() <= i)) {
+            if (matchesMovementType(unitBuildPriority2.unitType, unitMovementType) && (i == -1 || unitBuildPriority2.unitType.getPriceCredits() <= i)) {
                 f2 += unitBuildPriority2.priority;
                 if (f2 > fRandomFloatInRange) {
                     return unitBuildPriority2.unitType;

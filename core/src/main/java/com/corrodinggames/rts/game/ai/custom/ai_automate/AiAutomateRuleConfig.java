@@ -231,13 +231,13 @@ public final class AiAutomateRuleConfig {
     private boolean unitsAllowedByKind(OrderableUnit unit) {
         String raw = units == null ? "" : units.trim().toLowerCase(Locale.ROOT);
         if (raw.equals(SELECTOR_ALL_UNITS)) return true;
-        return !unit.r().isBuildingUnit();
+        return !unit.getUnitType().isBuildingUnit();
     }
 
     static boolean matchesTypes(OrderableUnit unit, List<String> names) {
         if (names == null || names.isEmpty()) return false;
-        String internal = unit.r().v().toLowerCase(Locale.ROOT);
-        String display = unit.r().getUnitTypeDescriptionShort();
+        String internal = unit.getUnitType().getUnitTypeId().toLowerCase(Locale.ROOT);
+        String display = unit.getUnitType().getUnitTypeDescriptionShort();
         String loweredDisplay = display == null ? "" : display.toLowerCase(Locale.ROOT);
         for (String name : names) {
             String needle = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);

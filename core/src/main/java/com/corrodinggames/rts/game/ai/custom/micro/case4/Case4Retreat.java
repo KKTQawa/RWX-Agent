@@ -467,7 +467,7 @@ public final class Case4Retreat implements MicroCase {
 
     @Override public void setup(Map<String,Object> meta,GameEngine e)throws Exception{
         for(BaseUnit unit:new ArrayList<>(BaseUnit.bE))unit.remove();
-        GameObject.dL();
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();
         for(PlayerTeam team:PlayerTeam.getSortedTeams(true))if(team.teamId>=0)team.removeFromTeamRegistry();
         GameTeam self=new GameTeam(SELF_TEAM);self.teamName="Agent";self.teamColorId=0;self.credits=0;
         // Micro cases have no builders. The stock tech-defeat latch otherwise marks both teams
@@ -499,7 +499,7 @@ public final class Case4Retreat implements MicroCase {
             e.networkEngine.nextUnitId=id;
             UnitType type=UnitTypeEnum.getUnitTypeByName((String)spec.get("type"));
             if(type==null)throw new IllegalStateException("Case unit type is not loaded: "+spec.get("type"));
-            BaseUnit raw=type.a();
+            BaseUnit raw=type.createUnitInstance();
             if(!(raw instanceof OrderableUnit unit))throw new IllegalStateException("Case unit is not orderable: "+spec.get("type"));
             if(unit.objectId!=id)throw new IllegalStateException("Unstable initial unit id");
             unit.setUnitTeam(((Number)spec.get("team")).intValue()==SELF_TEAM?self:enemy);
@@ -509,23 +509,23 @@ public final class Case4Retreat implements MicroCase {
             // upright. Forcing 0/180 here is what made every turret and extractor look tilted.
             unit.rotationSpeed=isBuilding(unit)?-90f:0f;
             unit.buildProgress=1;unit.currentHealth=unit.maxHealth;
-            unit.shield=unit.unitEnergyMax;unit.isActive=false;unit.n();PlayerTeam.c(unit);
+            unit.shield=unit.unitEnergyMax;unit.isActive=false;unit.initializeAfterPlacement();PlayerTeam.c(unit);
             // The barrel is separate from the body: it follows movementLevels[0].targetX, which the
             // constructor leaves at 0 (pointing east) for every unit. Point each gun outward from the
             // defended corner instead, so the field reads as a defence.
             if(unit.team==enemy&&spec.containsKey("distanceFromCorner")){
                 float facing=(float)Math.toDegrees(Math.atan2(unit.posY-corner,unit.posX-corner));
-                unit.movementLevels[0].a(facing);
+                unit.movementLevels[0].reset(facing);
             }
         }
-        GameObject.dL();e.unitSpatialIndex.a();e.pathfindingEngine.a(e.tileMap,false);
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();e.unitSpatialIndex.a();e.pathfindingEngine.setupMapCosts(e.tileMap, false);
     }
 
     /** True when every turret of this task is destroyed; used by the session. */
     public static boolean goalReached(GameEngine e,Map<String,Object> meta){
         for(Map<String,Object> row:(List<Map<String,Object>>)meta.get("turrets")){
             long id=((Number)row.get("id")).longValue();
-            BaseUnit unit=GameObject.a(id,true);
+            BaseUnit unit=GameObject.getUnitById(id, true);
             if(unit!=null&&!unit.isDead&&!unit.isDestroyed&&unit.currentHealth>0)return false;
         }
         return true;

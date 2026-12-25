@@ -19,7 +19,7 @@ import io.github.rwx.headless.HeadlessGameSession
 import io.github.rwx.i18n.LocaleSettings
 import io.github.rwx.logger
 import io.github.rwx.render.canvas.GameFontMetrics
-import io.github.rwx.render.frame.GameViewport
+import io.github.rwx.geometry.Viewport
 import io.github.rwx.session.BattleRoomCoreConfig
 import io.github.rwx.session.BattleRoomLaunchConfig
 import org.koin.core.context.GlobalContext
@@ -162,7 +162,7 @@ internal object HeadlessRollout {
             }
             target
         }
-        val viewport = GameViewport(640, 480)
+        val viewport = Viewport(640, 480)
         session.use { active ->
             active.preload(viewport)
             active.prepareReplayAsync(staged.fileName.toString(), viewport)
@@ -224,7 +224,7 @@ internal object HeadlessRollout {
         spec: RolloutSpec,
         startedAt: Instant,
     ): Int {
-        val viewport = GameViewport(640, 480)
+        val viewport = Viewport(640, 480)
         val roomSettings = GameRoomSettings().also { settings ->
             settings.mapPath = portableMapPath(spec.mapPath)
             settings.incomeMultiplier = spec.room.incomeMultiplier

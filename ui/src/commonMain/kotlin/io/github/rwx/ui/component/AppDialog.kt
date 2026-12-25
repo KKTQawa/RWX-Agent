@@ -1,19 +1,12 @@
 package io.github.rwx.ui.component
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,46 +15,73 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.rwx.ui.Corners
+import io.github.rwx.ui.Layout
+import io.github.rwx.ui.LocalColorScheme
+import io.github.rwx.ui.Spacing
+import io.github.rwx.ui.generated.resources.Res
+import io.github.rwx.ui.generated.resources.`import`
 import io.github.rwx.ui.model.*
-import io.github.rwx.ui.theme.Corners
-import io.github.rwx.ui.theme.Layout
-import io.github.rwx.ui.theme.LocalColorScheme
-import io.github.rwx.ui.theme.Spacing
-import io.github.rwx.ui.theme.toComposeColor
-import io.github.rwx.ui.theme.toUiColor
+import io.github.rwx.ui.style.IconButton
+import io.github.rwx.ui.style.OutlinedButton
+import io.github.rwx.ui.style.OutlinedTextField
+import io.github.rwx.ui.style.Surface
+import io.github.rwx.ui.style.Switch
+import io.github.rwx.ui.style.stylePanelShape
+import kotlinx.coroutines.flow.dropWhile
 
 /** A real modal focus/input boundary, not a clickable scrim over the underlying page. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppDialog(state: DialogUiState, enableAnimations: Boolean = true, onAction: (DialogUiAction) -> Unit) {
+fun AppDialog(
+    state: DialogUiState,
+    enableAnimations: Boolean = true,
+    visibility: MutableTransitionState<Boolean>? = null,
+    onAction: (DialogUiAction) -> Unit,
+) {
     // Local mirrors keep typing responsive while frontend acknowledgements are in flight. On a
-    // renderer handoff they are recreated from the shared draft, including any edits made by Kool.
-    var inputText by remember(state.revision, state.textInput?.valueRevision) { mutableStateOf(state.textInput?.value.orEmpty()) }
+    // renderer handoff they are recreated from the shared draft, including any pending edits.
+    val inputState = remember(state.revision, state.textInput?.valueRevision) {
+        TextFieldState(state.textInput?.value.orEmpty())
+    }
     var values by remember(state.revision) { mutableStateOf(state.formValues) }
     var submitted by remember(state.revision) { mutableStateOf(false) }
     var interactionPending by remember(state.revision, state.interactionRevision, state.isChoosingInput) { mutableStateOf(false) }
-    val busy = interactionPending || state.isChoosingInput
+    val appear = visibility ?: remember(state.revision) { MutableTransitionState(false).apply { targetState = true } }
+    val busy = interactionPending || state.isChoosingInput || !appear.targetState
     var escapePressedHere by remember(state.revision) { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val inputFocusRequester = remember { FocusRequester() }
     val palette = LocalColorScheme.current.palette
-    val appear = remember(state.revision) { MutableTransitionState(false).apply { targetState = true } }
+    val currentOnAction by rememberUpdatedState(onAction)
     fun dispatch(action: DialogUiAction) {
-        if (submitted) return
+        if (submitted || !appear.targetState) return
         if (action is DialogUiAction.PressInfoRow || action is DialogUiAction.ChooseInput) {
             if (busy || interactionPending) return
             interactionPending = true
         }
         if (action is DialogUiAction.PressButton || action == DialogUiAction.Dismiss) submitted = true
-        onAction(action)
+        currentOnAction(action)
+    }
+    val currentDispatch by rememberUpdatedState<(DialogUiAction) -> Unit>(::dispatch)
+    if (state.textInput != null) {
+        val initialText = state.textInput.value
+        val valueRevision = state.textInput.valueRevision
+        LaunchedEffect(inputState) {
+            snapshotFlow { inputState.text.toString() }
+                .dropWhile { it == initialText }
+                .collect { value ->
+                    currentDispatch(DialogUiAction.EditInput(value, valueRevision))
+                }
+        }
     }
     Dialog(
         onDismissRequest = { dispatch(DialogUiAction.Dismiss) },
@@ -77,7 +97,7 @@ fun AppDialog(state: DialogUiState, enableAnimations: Boolean = true, onAction: 
                 .testTag("app-dialog").semantics { paneTitle = state.title }
                 .focusRequester(focusRequester)
                 .onPreviewKeyEvent { event ->
-                    if (event.key != Key.Escape) false else when (event.type) {
+                    if (!appear.targetState) true else if (event.key != Key.Escape) false else when (event.type) {
                         KeyEventType.KeyDown -> { escapePressedHere = true; true }
                         KeyEventType.KeyUp -> {
                             val handled = escapePressedHere
@@ -90,70 +110,91 @@ fun AppDialog(state: DialogUiState, enableAnimations: Boolean = true, onAction: 
                 }.focusable(),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
-                appear,
-                enter = if (enableAnimations) scaleIn() + fadeIn() else EnterTransition.None,
-                exit = ExitTransition.None,
-            ) {
+            DialogReveal(appear, enableAnimations) {
             Surface(
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().heightIn(max = maxHeight),
-                shape = RoundedCornerShape(Corners.lg),
+                shape = stylePanelShape(RoundedCornerShape(Corners.lg)),
                 color = palette.surfaceBase,
                 tonalElevation = Layout.dialogElevation,
             ) {
-                Column(Modifier.fillMaxWidth().padding(Layout.dialogContentPadding), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Column(Modifier.fillMaxWidth().padding(Layout.dialogContentPadding), verticalArrangement = Arrangement.spacedBy(
+                    Spacing.md)) {
                     Text(state.title, style = MaterialTheme.typography.headlineSmall, color = palette.primary)
                     Column(
                         Modifier.fillMaxWidth().weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()).testTag("dialog-body"),
                         verticalArrangement = Arrangement.spacedBy(Spacing.md),
                     ) {
-                        state.messageLabel?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, style = MaterialTheme.typography.labelLarge, color = palette.primary)
-                        }
-                        if (state.message.isNotBlank()) Text(state.message, color = palette.textSecondary)
-                        state.infoRows.forEachIndexed { index, row ->
-                            RichDialogRow(row, !submitted && !busy, Modifier.testTag("dialog-info-$index")) {
-                                dispatch(DialogUiAction.PressInfoRow(index, state.interactionRevision))
+                        val customContent = state.content
+                        if (customContent != null) {
+                            customContent()
+                        } else {
+                            state.messageLabel?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.labelLarge, color = palette.primary)
                             }
-                        }
-                        state.listItems.forEach { item ->
-                            Text(item.text, color = BattleRoomTeamColors.colorFor(item.colorIndex, palette.textSecondary.toUiColor()).toComposeColor())
-                        }
-                        state.textInput?.let { input ->
-                            OutlinedTextField(
-                                value = inputText,
-                                onValueChange = { inputText = it; dispatch(DialogUiAction.EditInput(it, input.valueRevision)) },
-                                placeholder = { Text(input.hint) },
-                                singleLine = true,
-                                visualTransformation = if (input.password) androidx.compose.ui.text.input.PasswordVisualTransformation()
-                                else androidx.compose.ui.text.input.VisualTransformation.None,
-                                enabled = !submitted && !busy,
-                                trailingIcon = if (input.trailingIcon != null || input.canChooseInput) {{
-                                    val icon = input.trailingIcon ?: Icon.Import
-                                    val description = input.trailingIconTooltip?.takeIf { it.isNotBlank() } ?: input.hint.ifBlank { icon.name }
-                                    if (input.canChooseInput) {
-                                        TooltipBox(
-                                            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                                            tooltip = { PlainTooltip { Text(description) } },
-                                            state = rememberTooltipState(),
-                                        ) {
-                                            androidx.compose.material3.IconButton(
-                                                onClick = { dispatch(DialogUiAction.ChooseInput(state.interactionRevision)) },
-                                                enabled = !submitted && !busy,
-                                                modifier = Modifier.testTag("dialog-choose-input").semantics { contentDescription = description },
-                                            ) { AssetIcon(icon, Layout.contentIconSize, palette.primary) }
+                            if (state.message.isNotBlank()) Text(state.message, color = palette.textSecondary)
+                            state.infoRows.forEachIndexed { index, row ->
+                                RichDialogRow(row, !submitted && !busy, Modifier.testTag("dialog-info-$index")) {
+                                    dispatch(DialogUiAction.PressInfoRow(index, state.interactionRevision))
+                                }
+                            }
+                            state.listItems.forEach { item ->
+                                Text(
+                                    item.text,
+                                    color = BattleRoomTeamColors.colorFor(
+                                        item.colorIndex,
+                                        palette.textSecondary,
+                                    )
+                                )
+                            }
+                            state.textInput?.let { input ->
+                                val passwordTransformation = remember(input.password) {
+                                    if (input.password) OutputTransformation { replace(0, length, "•".repeat(length)) }
+                                    else OutputTransformation {}
+                                }
+                                OutlinedTextField(
+                                    state = inputState,
+                                    placeholder = { Text(input.hint) },
+                                    singleLine = true,
+                                    outputTransformation = passwordTransformation,
+                                    enabled = !submitted && !busy,
+                                    trailingIcon = if (input.trailingIcon != null || input.canChooseInput) {
+                                        {
+                                            val icon = input.trailingIcon ?: Res.drawable.`import`
+                                            val description = input.trailingIconTooltip?.takeIf { it.isNotBlank() }
+                                                ?: input.hint
+                                            if (input.canChooseInput) {
+                                                TooltipBox(
+                                                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+                                                        TooltipAnchorPosition.Above
+                                                    ),
+                                                    tooltip = { PlainTooltip { Text(description) } },
+                                                    state = rememberTooltipState(),
+                                                ) {
+                                                    IconButton(
+                                                        onClick = { dispatch(DialogUiAction.ChooseInput(state.interactionRevision)) },
+                                                        enabled = !submitted && !busy,
+                                                        modifier = Modifier.testTag("dialog-choose-input")
+                                                            .semantics { contentDescription = description },
+                                                    ) { AssetIcon(icon, Layout.contentIconSize) }
+                                                }
+                                            } else AssetIcon(icon, Layout.contentIconSize,)
                                         }
-                                    } else AssetIcon(icon, Layout.contentIconSize, palette.primary)
-                                }} else null,
-                                modifier = Modifier.fillMaxWidth().testTag("dialog-input").focusRequester(inputFocusRequester),
-                            )
-                        }
-                        state.fields.forEach { field ->
-                            key(field.id) {
-                                DialogField(field, values[field.id] ?: field.initialFormValue(), !submitted && !busy) { value ->
-                                    values = values + (field.id to value)
-                                    dispatch(DialogUiAction.EditField(field.id, value))
+                                    } else null,
+                                    modifier = Modifier.fillMaxWidth().testTag("dialog-input")
+                                        .focusRequester(inputFocusRequester),
+                                )
+                            }
+                            state.fields.forEach { field ->
+                                key(field.id) {
+                                    DialogField(
+                                        field,
+                                        values[field.id] ?: field.initialFormValue(),
+                                        !submitted && !busy
+                                    ) { value ->
+                                        values = values + (field.id to value)
+                                        dispatch(DialogUiAction.EditField(field.id, value))
+                                    }
                                 }
                             }
                         }
@@ -165,8 +206,8 @@ fun AppDialog(state: DialogUiState, enableAnimations: Boolean = true, onAction: 
                     ) {
                         state.buttonLabels.forEachIndexed { index, label ->
                             OutlinedButton(
-                                onClick = { dispatch(DialogUiAction.PressButton(index, inputText, values.toMap(), state.textInput?.valueRevision)) },
-                                enabled = !submitted && (!busy || index == state.dismissButtonIndex),
+                                onClick = { dispatch(DialogUiAction.PressButton(index, inputState.text.toString(), values.toMap(), state.textInput?.valueRevision)) },
+                                enabled = appear.targetState && !submitted && (!busy || index == state.dismissButtonIndex),
                                 modifier = Modifier.testTag("dialog-button-$index"),
                             ) { Text(label) }
                         }
@@ -176,8 +217,8 @@ fun AppDialog(state: DialogUiState, enableAnimations: Boolean = true, onAction: 
             }
             // BoxWithConstraints subcomposes its fields during measurement. Requesting focus in
             // the parent Dialog effect can run before the input's FocusRequester is attached.
-            LaunchedEffect(state.revision, state.isChoosingInput, state.textInput?.valueRevision) {
-                if (!state.isChoosingInput) {
+            LaunchedEffect(state.revision, state.isChoosingInput, state.textInput?.valueRevision, appear.targetState) {
+                if (appear.targetState && !state.isChoosingInput) {
                     if (state.textInput != null) inputFocusRequester.requestFocus() else focusRequester.requestFocus()
                 }
             }
@@ -223,15 +264,23 @@ private fun DialogField(field: DialogFormField, value: String, enabled: Boolean,
                 Switch(checked, onCheckedChange = null, enabled = enabled)
             }
         }
-        is DialogFormField.Text -> OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
-            label = { Text(field.label) },
-            placeholder = { Text(field.hint) },
-            singleLine = true,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().testTag("dialog-field-${field.id}"),
-        )
+        is DialogFormField.Text -> {
+            val state = remember(field.id) { TextFieldState(value) }
+            val currentValue by rememberUpdatedState(value)
+            val currentOnChange by rememberUpdatedState(onChange)
+            LaunchedEffect(state) {
+                snapshotFlow { state.text.toString() }
+                    .collect { if (it != currentValue) currentOnChange(it) }
+            }
+            OutlinedTextField(
+                state = state,
+                label = { Text(field.label) },
+                placeholder = { Text(field.hint) },
+                singleLine = true,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().testTag("dialog-field-${field.id}"),
+            )
+        }
     }
 }
 
@@ -239,7 +288,7 @@ private fun DialogField(field: DialogFormField, value: String, enabled: Boolean,
 private fun RichDialogRow(row: DialogInfoRowState, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val palette = LocalColorScheme.current.palette
     Row(
-        modifier.fillMaxWidth().background(palette.surfaceSunken, RoundedCornerShape(Corners.sm))
+        modifier.fillMaxWidth().background(palette.surfaceSunken, stylePanelShape(RoundedCornerShape(Corners.sm)))
             .then(if (row.isClickable) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) {}.padding(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,

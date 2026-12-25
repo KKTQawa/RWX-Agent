@@ -48,10 +48,10 @@ class AiRlTakeoverConfigTest {
     fun `advanced weight only changes while a completed factory offers the action`() {
         GameEngine.getInstance() ?: GameLogic()
         val type = UnitTypeEnum.experimentalHoverTank
-        val weights = mapOf(type.v().lowercase() to 0.1f)
+        val weights = mapOf(type.getUnitTypeId().lowercase() to 0.1f)
         val boosted = mapOf<UnitType, Float>(type to 3.0f)
         val factory = object : ExperimentalLandFactory(true) {
-            override fun b(texture: Texture?) = Unit
+            override fun setSizeFromTexture(texture: Texture?) = Unit
             override fun getUnitAction(unitType: UnitType) =
                 if (unitType == type) QueueUnitAction(type) else null
         }
@@ -60,7 +60,7 @@ class AiRlTakeoverConfigTest {
         assertEquals(weights, AiRlHardStrategy.weightsForAvailableFactories(weights, boosted, listOf(factory)))
         factory.buildProgress = 1f
         val available = AiRlHardStrategy.weightsForAvailableFactories(weights, boosted, listOf(factory))
-        assertEquals(3.0f, available.getValue(type.v().lowercase()))
+        assertEquals(3.0f, available.getValue(type.getUnitTypeId().lowercase()))
         factory.isDead = true
         assertEquals(weights, AiRlHardStrategy.weightsForAvailableFactories(weights, boosted, listOf(factory)))
     }

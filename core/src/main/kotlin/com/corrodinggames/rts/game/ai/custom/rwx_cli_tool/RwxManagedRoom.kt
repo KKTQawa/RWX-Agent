@@ -5,7 +5,7 @@ import com.corrodinggames.rts.gameFramework.GameEngine
 import com.corrodinggames.rts.gameFramework.network.GameRoomSettings
 import com.corrodinggames.rts.gameFramework.network.NetworkConnection
 import com.corrodinggames.rts.gameFramework.network.NetworkEngine
-import io.github.rwx.net.CoreUiNetworkCallbacks
+import io.github.rwx.net.SessionNetworkCallbacks
 import io.github.rwx.session.GameSession
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
 
 /** Optional server policy. Uses native proxy permissions, chat transport, spectators and packet 122. */
-class RwxManagedRoom(private val network: NetworkEngine) : CoreUiNetworkCallbacks() {
+class RwxManagedRoom(private val network: NetworkEngine) : SessionNetworkCallbacks() {
     data class Request(val connection: NetworkConnection, val epoch: Long,
                        val command: RwxCliCommands.Command, val arguments: List<String>)
     private val sequence = AtomicLong()

@@ -61,7 +61,7 @@ public class UnitSearchCallback extends FilteredUnitCallback {
     @Override // com.corrodinggames.rts.game.units.spatial.UnitSpatialCallback
     public void callback(OrderableUnit orderableUnit, float f, BaseUnit baseUnit) {
         AnimationSet unitCombatAnimation = baseUnit.getTags();
-        if (this.unitTags == null || (unitCombatAnimation != null && AnimationTag.a(this.unitTags, unitCombatAnimation))) {
+        if (this.unitTags == null || (unitCombatAnimation != null && AnimationTag.intersects(this.unitTags, unitCombatAnimation))) {
             float fDistanceSq = Utility.distanceSq(orderableUnit.posX, orderableUnit.posY, baseUnit.posX, baseUnit.posY);
             if (fDistanceSq < this.maxRange) {
                 if (baseUnit.buildProgress < 1.0f && !this.includeNotBuilt) {
@@ -70,7 +70,7 @@ public class UnitSearchCallback extends FilteredUnitCallback {
                 if (this.teamFilter != null && !orderableUnit.team.a(this.teamFilter, baseUnit.team)) {
                     return;
                 }
-                if (this.mapMustBeReachable && !GameViewUtils.b(orderableUnit, baseUnit.posX, baseUnit.posY)) {
+                if (this.mapMustBeReachable && !GameViewUtils.isPathPossible(orderableUnit, baseUnit.posX, baseUnit.posY)) {
                     return;
                 }
                 if (!this.collectMultipleUnits) {

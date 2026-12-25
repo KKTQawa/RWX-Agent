@@ -349,7 +349,7 @@ public final class Case3Transport implements MicroCase {
 
     @Override public void setup(Map<String,Object> meta,GameEngine e)throws Exception{
         for(BaseUnit unit:new ArrayList<>(BaseUnit.bE))unit.remove();
-        GameObject.dL();
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();
         for(PlayerTeam team:PlayerTeam.getSortedTeams(true))if(team.teamId>=0)team.removeFromTeamRegistry();
         GameTeam self=new GameTeam(SELF_TEAM);self.teamName="Agent";self.teamColorId=0;
         self.credits=((Number)meta.get("initialCredits")).doubleValue();
@@ -375,7 +375,7 @@ public final class Case3Transport implements MicroCase {
             e.networkEngine.nextUnitId=id;
             UnitType type=UnitTypeEnum.getUnitTypeByName((String)spec.get("type"));
             if(type==null)throw new IllegalStateException("Case unit type is not loaded: "+spec.get("type"));
-            BaseUnit raw=type.a();
+            BaseUnit raw=type.createUnitInstance();
             if(!(raw instanceof OrderableUnit unit))throw new IllegalStateException("Case unit is not orderable: "+spec.get("type"));
             if(unit.objectId!=id)throw new IllegalStateException("Unstable initial unit id");
             unit.setUnitTeam(((Number)spec.get("team")).intValue()==SELF_TEAM?self:enemy);
@@ -384,16 +384,16 @@ public final class Case3Transport implements MicroCase {
             // base texture upright; a mobile unit faces +x at 0.
             unit.rotationSpeed=isBuilding(unit)?-90f:0f;
             unit.buildProgress=1;unit.currentHealth=unit.maxHealth;
-            unit.shield=unit.unitEnergyMax;unit.isActive=false;unit.n();PlayerTeam.c(unit);
+            unit.shield=unit.unitEnergyMax;unit.isActive=false;unit.initializeAfterPlacement();PlayerTeam.c(unit);
             // The barrel follows movementLevels[0].targetX (0 = east by default): point it outward.
             if(unit.team==enemy&&spec.containsKey("facing")){
                 float facing=((Number)spec.get("facing")).floatValue();
-                unit.movementLevels[0].a(facing);
+                unit.movementLevels[0].reset(facing);
             }
             // The draft asks for T2 land factories; the upgrade level is the same flag the upgrade action sets.
             if("landFactory".equals(spec.get("type"))){unit.a(2);spec.put("upgradeLevel",2);}
         }
-        GameObject.dL();e.unitSpatialIndex.a();e.pathfindingEngine.a(e.tileMap,false);
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();e.unitSpatialIndex.a();e.pathfindingEngine.setupMapCosts(e.tileMap, false);
     }
 
     /** Target units alive, not carried and standing on the target island; used by the session. */
@@ -404,7 +404,7 @@ public final class Case3Transport implements MicroCase {
         for(Map<String,Object> need:(List<Map<String,Object>>)meta.get("requirements"))counts.put((String)need.get("type"),0);
         for(BaseUnit unit:BaseUnit.bE){
             if(unit==null||unit.isDead||unit.transportContainer!=null||unit.team==null||unit.team.teamId!=SELF_TEAM)continue;
-            String type=unit.r()==null?null:unit.r().v();
+            String type=unit.getUnitType()==null?null:unit.getUnitType().getUnitTypeId();
             if(type==null||!counts.containsKey(type))continue;
             int tileX=(int)Math.floor(unit.posX/Case3Map.TILE),tileY=(int)Math.floor(unit.posY/Case3Map.TILE);
             if(tiles.contains(tileY*Case3Map.SIZE+tileX))counts.put(type,counts.get(type)+1);

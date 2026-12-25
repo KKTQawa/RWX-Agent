@@ -22,12 +22,14 @@ class JvmModLoader @JvmOverloads constructor(
     private val discoveredMods = mutableListOf<JvmMod>()
     val loadedMods = mutableListOf<Mod>()
 
-    fun discoverModFiles(files: Iterable<File>): List<JvmMod> {
+    @JvmOverloads
+    fun discoverModFiles(files: Iterable<File>, builtinFiles: Collection<File> = emptyList()): List<JvmMod> {
         val currentBatch = mutableListOf<JvmMod>()
         val candidates = files.toList()
+        val builtinPaths = builtinFiles.map { it.absoluteFile }.toSet()
         candidates.forEach { file ->
             runCatching {
-                discoverModFile(file)?.let { mod ->
+                discoverModFile(file, file.absoluteFile in builtinPaths)?.let { mod ->
                     currentBatch += mod
                 }
             }.onFailure { e ->
@@ -35,16 +37,12 @@ class JvmModLoader @JvmOverloads constructor(
                 logger.error(e) { "Failed to load JVM mod from ${file.path}" }
             }
         }
-        pruneClassLoaderCache(candidates)
+        runCatching { platformBridge.cleanupModClassLoaderCache(candidates) }
+            .onFailure { e -> logger.error(e) { "Failed to prune JVM mod classloader cache" } }
         return resolveDependencies(currentBatch).filterIsInstance<JvmMod>()
     }
 
-    private fun pruneClassLoaderCache(candidates: List<File>) {
-        runCatching { platformBridge.cleanupModClassLoaderCache(candidates) }
-            .onFailure { e -> logger.error(e) { "Failed to prune JVM mod classloader cache" } }
-    }
-
-    private fun discoverModFile(jarFile: File): JvmMod? {
+    private fun discoverModFile(jarFile: File, builtin: Boolean): JvmMod? {
         val result = readModToml(jarFile) ?: run {
             logger.warn { "Failed to load JVM mod from ${jarFile.path}" }
             return null
@@ -54,7 +52,8 @@ class JvmModLoader @JvmOverloads constructor(
 
         val api = ApiImpl.create(metadata, jarFile, platformBridge)
         val classLoader = runCatching {
-            createClassLoader?.invoke(jarFile, platformClassLoader)
+            if (builtin) platformClassLoader
+            else createClassLoader?.invoke(jarFile, platformClassLoader)
                 ?: platformBridge
                     .createModClassLoader(jarFile, platformClassLoader)
         }.onFailure { e ->
@@ -64,7 +63,7 @@ class JvmModLoader @JvmOverloads constructor(
 
         val mod = instantiateMod(entryClassName, classLoader, jarFile.name) ?: run {
             api.close()
-            if (classLoader is Closeable) runCatching(classLoader::close)
+            if (classLoader is Closeable && classLoader !== platformClassLoader) runCatching(classLoader::close)
             return null
         }
         try {
@@ -75,7 +74,7 @@ class JvmModLoader @JvmOverloads constructor(
             }
         } catch (error: Throwable) {
             api.close()
-            if (classLoader is Closeable) runCatching(classLoader::close)
+            if (classLoader is Closeable && classLoader !== platformClassLoader) runCatching(classLoader::close)
             throw error
         }
 
@@ -166,13 +165,21 @@ class JvmModLoader @JvmOverloads constructor(
         return sorted
     }
 
-    fun disposeMod(mod: JvmMod) {
+    fun deactivateMod(mod: JvmMod) {
         if (loadedMods.remove(mod)) {
             runCatching { mod.dispose() }.onFailure { e ->
                 logger.error(e) { "Failed to dispose mod ${mod.manifest.id}" }
             }
             ModRegistry.unregister(mod)
+            mod.apiImplOrNull()?.let { api ->
+                io.github.rwx.mod.impl.ModScheduler.cancelFor(api)
+                UnitEventRuntime.unregister(api)
+            }
         }
+    }
+
+    fun disposeMod(mod: JvmMod) {
+        deactivateMod(mod)
         discoveredMods.remove(mod)
         runCatching {
             mod.apiImplOrNull()?.close()
@@ -181,7 +188,7 @@ class JvmModLoader @JvmOverloads constructor(
         }
         runCatching {
             val cl = mod.classLoader
-            if (cl is Closeable) cl.close()
+            if (cl is Closeable && cl !== platformClassLoader) cl.close()
         }.onFailure { e ->
             logger.error(e) { "Error closing classloader for mod ${mod.manifest.id}" }
         }
@@ -202,7 +209,7 @@ class JvmModLoader @JvmOverloads constructor(
             }
             runCatching {
                 val cl = mod.classLoader
-                if (cl is Closeable) cl.close()
+                if (cl is Closeable && cl !== platformClassLoader) cl.close()
             }.onFailure { e ->
                 logger.error(e) { "Error closing classloader for mod ${mod.manifest.id}" }
             }
@@ -241,8 +248,7 @@ class JvmModLoader @JvmOverloads constructor(
                         name = table.getStringOrNull("name").orEmpty(),
                         author = table.getStringOrNull("author").orEmpty(),
                         version = table.getStringOrNull("version").orEmpty(),
-                        minGameVersionName = table.getStringOrNull("minGameVersion")
-                            ?: JvmModManifest.DEFAULT_MIN_GAME_VERSION_NAME,
+                        minGameVersionName = table.getStringOrNull("minGameVersion").orEmpty(),
                         description = table.getStringOrNull("description").orEmpty(),
                         thumbnail = table.getStringOrNull("thumbnail").orEmpty(),
                         dependencies = table.getArrayOrNull("dependencies")?.let { array ->

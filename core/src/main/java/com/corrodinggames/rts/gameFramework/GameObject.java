@@ -60,18 +60,21 @@ public abstract class GameObject extends Serializable {
 
     public abstract boolean f(float f);
 
-    public void S(int i) {
+    /* JADX INFO: renamed from: S */
+    public void setDrawLayer(int i) {
         this.drawLayer = i;
     }
 
     @Override // com.corrodinggames.rts.gameFramework.Serializable
-    public void a(GameOutputStream gameOutputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void writeTo(GameOutputStream gameOutputStream) throws IOException {
         gameOutputStream.writeBoolean(this.isDestroyed);
         gameOutputStream.writeBoolean(this.isStatic);
         gameOutputStream.writeInt(this.drawLayer);
     }
 
-    public void a(GameInputStream gameInputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void readFromInputStream(GameInputStream gameInputStream) throws IOException {
         this.isDestroyed = gameInputStream.readBoolean();
         this.isStatic = gameInputStream.readBoolean();
         this.drawLayer = gameInputStream.readInt();
@@ -96,7 +99,7 @@ public abstract class GameObject extends Serializable {
             if (this.objectId == 0) {
                 throw new RuntimeException("Adding object with id:0 class:" + getClass().getSimpleName());
             }
-            a.a(this);
+            a.queueAdd(this);
             fastGameObjectList.add(this);
             return;
         }
@@ -106,51 +109,26 @@ public abstract class GameObject extends Serializable {
     public void p(float f) {
     }
 
-    protected final void registerTransferObject() {
-        if (this.objectId != 0 || this.isDestroyed)
-            throw new IllegalStateException("Transfer shell is already registered");
-        this.objectId = GameEngine.getInstance().networkEngine.y();
-        a.a(this);
-        fastGameObjectList.add(this);
-    }
-
-    protected final void unregisterTransferObject() {
-        if (this.objectId != 0) {
-            a.b(this);
-            fastGameObjectList.remove(this);
-        }
-        this.isDestroyed = true;
-    }
-
-    /**
-     * World replacement discards frozen actors without invoking gameplay removal hooks.
-     */
-    public final void removeForWorldReset() {
-        if (this instanceof BaseUnit && ((BaseUnit) this).pendingPortalTransfer != null) {
-            ((BaseUnit) this).discardForTransfer();
-        } else {
-            remove();
-        }
-    }
-
-    public boolean a(GameEngine gameEngine) {
+    /* JADX INFO: renamed from: a */
+    public boolean shouldDraw(GameEngine gameEngine) {
         return true;
     }
 
     /* JADX INFO: renamed from: a */
     public void remove() {
         if (this.objectId != 0) {
-            a.b(this);
+            a.queueRemove(this);
             fastGameObjectList.remove(this);
         }
         this.isDestroyed = true;
     }
 
-    public static GameObject a(long j, Class cls, boolean z) {
+    /* JADX INFO: renamed from: a */
+    public static GameObject getObjectById(long j, Class cls, boolean z) {
         if (j == -1) {
             return null;
         }
-        GameObject[] gameObjectArrA = fastGameObjectList.a();
+        GameObject[] gameObjectArrA = fastGameObjectList.getElements();
         int size = fastGameObjectList.size();
         for (int i = 0; i < size; i++) {
             GameObject gameObject = gameObjectArrA[i];
@@ -170,21 +148,25 @@ public abstract class GameObject extends Serializable {
         return null;
     }
 
-    public static BaseUnit a(long j, boolean z) {
-        return (BaseUnit) a(j, BaseUnit.class, z);
+    /* JADX INFO: renamed from: a */
+    public static BaseUnit getUnitById(long j, boolean z) {
+        return (BaseUnit) getObjectById(j, BaseUnit.class, z);
     }
 
-    public static OrderableUnit b(long j, boolean z) {
-        return (OrderableUnit) a(j, OrderableUnit.class, z);
+    /* JADX INFO: renamed from: b */
+    public static OrderableUnit getOrderableUnitById(long j, boolean z) {
+        return (OrderableUnit) getObjectById(j, OrderableUnit.class, z);
     }
 
-    public static TransactionalArrayList<GameObject> dK() {
-        a.a();
+    /* JADX INFO: renamed from: dK */
+    public static TransactionalArrayList<GameObject> commitAndGetGameObjects() {
+        a.commit();
         return a;
     }
 
-    public static void dL() {
-        a.a();
-        BaseUnit.bG();
+    /* JADX INFO: renamed from: dL */
+    public static void commitAllPendingChanges() {
+        a.commit();
+        BaseUnit.commitPendingUnitChanges();
     }
 }

@@ -38,12 +38,12 @@ import io.github.rwx.geometry.RectF;
 import io.github.rwx.mod.CommandQueue;
 import io.github.rwx.mod.UnitEventRuntime;
 import io.github.rwx.mod.impl.ModScheduler;
-import io.github.rwx.mod.registry.UiRegistry;
+import io.github.rwx.mod.registry.ModFrontendBridge;
 import io.github.rwx.platform.CoreGameView;
 import io.github.rwx.render.canvas.ArgbColor;
 import io.github.rwx.render.canvas.Paint;
 import io.github.rwx.render.canvas.Typeface;
-import io.github.rwx.ui.InGameMenuController;
+import io.github.rwx.session.GameMenuController;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -83,8 +83,6 @@ public class GameLogic extends GameEngine {
 
     /* JADX INFO: renamed from: k */
     public ConcurrentLinkedQueue gameThreadRunnableQueue;
-
-    public transient Runnable worldFrameRenderedListener;
 
     Paint l;
 
@@ -315,9 +313,9 @@ public class GameLogic extends GameEngine {
         System.gc();
         loadLevel("Asset Index");
         this.assetIndex = new AssetIndex();
-        long jA = PerformanceProfiler.a();
+        long jA = PerformanceProfiler.getCurrentTimeNanos();
         this.performanceProfiler = new PerformanceProfiler(this);
-        this.performanceProfiler.a(ProfilerSection.init_total);
+        this.performanceProfiler.beginSection(ProfilerSection.init_total);
         if (isNonAndroidVersion) {
             this.densityScaleRaw = 1.0f;
         } else {
@@ -337,7 +335,7 @@ public class GameLogic extends GameEngine {
         this.isGameRecording = false;
         loadLevel("InputController");
         this.inputController = new InputController();
-        this.inputController.a();
+        this.inputController.initDefaultBindings();
         loadLevel("SettingsEngine");
         this.settingsEngine = SettingsEngine.getInstance();
         this.settingsEngine.loadKeyBindingsFromPreferences();
@@ -393,12 +391,12 @@ public class GameLogic extends GameEngine {
             this.safeModeReason = "failing to write preferences data";
             this.isSafeMode = true;
         }
-        DebugServer.a();
+        DebugServer.start();
         this.screenScale = getScreenScale();
         GameEngine.log("densityScale(): " + this.screenScale);
-        long jA2 = PerformanceProfiler.a();
+        long jA2 = PerformanceProfiler.getCurrentTimeNanos();
         Locale.initialize();
-        PerformanceProfiler.a("Locale.init took:", jA2);
+        PerformanceProfiler.logElapsedTime("Locale.init took:", jA2);
         PlayerTeam.loadTeamColorSettings();
         this.l = new Paint();
         this.fpsPaint = new Paint();
@@ -434,12 +432,12 @@ public class GameLogic extends GameEngine {
         this.y.c(SlickToAndroidKeycodes.AndroidCodes.KEYCODE_TV_SATELLITE_SERVICE);
         this.y.a(Paint.Style.STROKE);
         this.y.a(1.0f);
-        long jA3 = PerformanceProfiler.a();
+        long jA3 = PerformanceProfiler.getCurrentTimeNanos();
         loadLevel("AudioEngine");
         SoundEngine.noop();
         this.soundEngine = new SoundEngine();
         this.soundEngine.loadSounds();
-        PerformanceProfiler.a("AudioEngine took:", jA3);
+        PerformanceProfiler.logElapsedTime("AudioEngine took:", jA3);
         loadLevel("MusicController");
         this.musicManager = new MusicManager();
         this.musicManager.init();
@@ -450,7 +448,7 @@ public class GameLogic extends GameEngine {
             this.renderGraphicsEngine = org.koin.java.KoinJavaComponent.get(GraphicsEngine.class);
         }
         loadLevel("graphics.init");
-        FileChangeEngine.a();
+        FileChangeEngine.updateWatchingFromSettings();
         loadLevel("Fonts");
         refreshPaintSizeTrackers();
         loadLevel("effects.init");
@@ -485,7 +483,7 @@ public class GameLogic extends GameEngine {
         loadLevel("InterfaceEngine");
         this.gameUI = new GameUI();
         this.gameUI.initializeUIResources();
-        this.gameStateManager = GameStateManager.c();
+        this.gameStateManager = GameStateManager.getInstance();
         loadLevel("NetworkEngine");
         this.networkEngine = new NetworkEngine();
         this.networkEngine.updateAIDifficulty();
@@ -509,38 +507,38 @@ public class GameLogic extends GameEngine {
         loadLevel("Precalculating map fog");
         TileMap.buildFogSmoothAtlas(this.renderGraphicsEngine);
         loadLevel("ScorchMark.load");
-        ScorchMark.b();
+        ScorchMark.initTextures();
         loadLevel("Projectile.load");
-        Projectile.c();
+        Projectile.initTextures();
         loadLevel("Emitter.load");
         EffectEmitter.initFireEffects();
         loadLevel("Unit.loadAllUnits");
-        long jA4 = PerformanceProfiler.a();
+        long jA4 = PerformanceProfiler.getCurrentTimeNanos();
         BaseUnit.loadAllUnits();
-        PerformanceProfiler.a("loadAllUnits took:", jA4);
+        PerformanceProfiler.logElapsedTime("loadAllUnits took:", jA4);
         loadLevel("Loading custom unit data");
-        long jA5 = PerformanceProfiler.a();
+        long jA5 = PerformanceProfiler.getCurrentTimeNanos();
         CustomUnitConfigParser.loadAllCustomUnitsAndMods();
         loadLevel("getAllUnitsChecksum");
-        PerformanceProfiler.a("CustomUnits took:", jA5);
-        long jA6 = PerformanceProfiler.a();
-        this.allUnitsChecksum = BaseUnit.bM();
-        PerformanceProfiler.a("allUnitsChecksum took:", jA6);
+        PerformanceProfiler.logElapsedTime("CustomUnits took:", jA5);
+        long jA6 = PerformanceProfiler.getCurrentTimeNanos();
+        this.allUnitsChecksum = BaseUnit.computeAllUnitsChecksum();
+        PerformanceProfiler.logElapsedTime("allUnitsChecksum took:", jA6);
         this.z = new Paint();
         this.z.a(50, 255, 255, 255);
         onInitialContentLoaded();
         System.gc();
         this.isInitialized = true;
         GameEngine.log("Init completed");
-        PerformanceProfiler.a("Loading took:", jA);
-        this.performanceProfiler.b(ProfilerSection.init_total);
+        PerformanceProfiler.logElapsedTime("Loading took:", jA);
+        this.performanceProfiler.endSection(ProfilerSection.init_total);
         this.performanceProfiler.a(true, true);
-        long jA7 = PerformanceProfiler.a();
+        long jA7 = PerformanceProfiler.getCurrentTimeNanos();
         loadLevel("Loading map data");
         if (!GameEngine.isMenuBackgroundDisabled) {
             loadMenuBackground();
         }
-        PerformanceProfiler.a("loadAMenuMap took:", jA7);
+        PerformanceProfiler.logElapsedTime("loadAMenuMap took:", jA7);
         loadLevel("Last setup");
         setupANRWatchdog();
         this.networkEngine.m();
@@ -614,7 +612,7 @@ public class GameLogic extends GameEngine {
         }
         beginLoadingStatus("Loading map data", 8);
         loadLevel("Loading map data");
-        InGameMenuController surfaceHolder;
+        GameMenuController surfaceHolder;
         this.maxUnitCap = this.settingsEngine.teamUnitCapSinglePlayer;
         if (this.maxUnitCap < 1) {
             this.maxUnitCap = 1;
@@ -823,7 +821,7 @@ public class GameLogic extends GameEngine {
                                 if (iIntValue == 2) {
                                     for (int i7 = 0; i7 <= 2; i7++) {
                                         if (i7 != 1) {
-                                            BaseUnit baseUnitA = UnitTypeEnum.builder.a();
+                                            BaseUnit baseUnitA = UnitTypeEnum.builder.createUnitInstance();
                                             baseUnitA.setUnitTeam(playerTeamK3);
                                             baseUnitA.posX = (fFloatValue - 50.0f) + (i7 * 50);
                                             baseUnitA.posY = fFloatValue2;
@@ -831,7 +829,7 @@ public class GameLogic extends GameEngine {
                                         }
                                     }
                                     for (int i8 = 0; i8 <= 2; i8++) {
-                                        BaseUnit baseUnitA2 = UnitTypeEnum.heavyTank.a();
+                                        BaseUnit baseUnitA2 = UnitTypeEnum.heavyTank.createUnitInstance();
                                         baseUnitA2.setUnitTeam(playerTeamK3);
                                         baseUnitA2.posX = (fFloatValue - 50.0f) + (i8 * 50);
                                         baseUnitA2.posY = fFloatValue2 + 50.0f;
@@ -843,7 +841,7 @@ public class GameLogic extends GameEngine {
                                         if (unitTypeByName == null) {
                                             NetworkEngine.reportDesync("Could not find: combatEngineer on network.setup.startingUnits==3");
                                         } else {
-                                            BaseUnit baseUnitA3 = unitTypeByName.a();
+                                            BaseUnit baseUnitA3 = unitTypeByName.createUnitInstance();
                                             baseUnitA3.setUnitTeam(playerTeamK3);
                                             baseUnitA3.posX = (fFloatValue - 50.0f) + (i9 * 50);
                                             baseUnitA3.posY = fFloatValue2 + 50.0f;
@@ -855,7 +853,7 @@ public class GameLogic extends GameEngine {
                                     if (unitTypeByName2 == null) {
                                         NetworkEngine.reportDesync("Could not find: experimentalSpider on network.setup.startingUnits==5");
                                     } else {
-                                        BaseUnit baseUnitA4 = unitTypeByName2.a();
+                                        BaseUnit baseUnitA4 = unitTypeByName2.createUnitInstance();
                                         baseUnitA4.setUnitTeam(playerTeamK3);
                                         baseUnitA4.posX = fFloatValue;
                                         baseUnitA4.posY = fFloatValue2;
@@ -865,11 +863,11 @@ public class GameLogic extends GameEngine {
                                         PlayerTeam.c(baseUnitA4);
                                     }
                                 } else if (iIntValue != 9 && iIntValue > 10) {
-                                    CustomUnitConfig customUnitConfigC = CustomUnitConfig.c(iIntValue);
+                                    CustomUnitConfig customUnitConfigC = CustomUnitConfig.getConfigByUnitTypeId(iIntValue);
                                     if (customUnitConfigC == null) {
                                         NetworkEngine.reportDesync("Could not find starting unit on startingUnits==" + iIntValue);
                                     } else {
-                                        BaseUnit baseUnitA5 = customUnitConfigC.a();
+                                        BaseUnit baseUnitA5 = customUnitConfigC.createUnitInstance();
                                         baseUnitA5.setUnitTeam(playerTeamK3);
                                         baseUnitA5.posX = fFloatValue;
                                         baseUnitA5.posY = fFloatValue2;
@@ -879,7 +877,7 @@ public class GameLogic extends GameEngine {
                                         if (customUnitConfigC.startFallingWhenStartingUnit) {
                                             baseUnitA5.startFalling();
                                             if (baseUnitA5 instanceof CustomUnit) {
-                                                ((CustomUnit) baseUnitA5).dB();
+                                                ((CustomUnit) baseUnitA5).resetLegs();
                                             }
                                         }
                                         PlayerTeam.c(baseUnitA5);
@@ -908,19 +906,19 @@ public class GameLogic extends GameEngine {
                 }
                 if (!z7) {
                     for (BaseUnit baseUnit3 : BaseUnit.bE) {
-                        if (baseUnit3.team == this.playerTeam && !baseUnit3.t() && !baseUnit3.u()) {
+                        if (baseUnit3.team == this.playerTeam && !baseUnit3.isUnselectable() && !baseUnit3.isExcludedFromUnitLogic()) {
                             centerViewpoint(baseUnit3.posX, baseUnit3.posY);
                         }
                     }
                 }
                 log("there are " + i10 + " units on this map and " + i11 + " trees");
             }
-            this.gameStateData = GameStateManager.c().b(getCurrentMapPath());
+            this.gameStateData = GameStateManager.getInstance().getOrCreateState(getCurrentMapPath());
             loadLevel("Preparing map systems");
-            this.pathfindingEngine.a(this.tileMap, z2);
+            this.pathfindingEngine.setupMapCosts(this.tileMap, z2);
             this.minimap.reset(this.tileMap, z2);
             this.commandController.clearAllCommands();
-            this.formationEngine.a();
+            this.formationEngine.reset();
             if (!z2) {
                 BuildPreview.clearAll();
             }
@@ -943,14 +941,14 @@ public class GameLogic extends GameEngine {
             if (!z2) {
                 this.musicManager.onNewGame();
             }
-            this.gameStatistics.a();
+            this.gameStatistics.reset();
             for (BaseUnit baseUnit4 : BaseUnit.bE) {
                 if (baseUnit4 instanceof OrderableUnit) {
                     ((OrderableUnit) baseUnit4).c(false);
                 }
             }
             this.gameStateData.isGameStarted = true;
-            this.gameStateManager.a();
+            this.gameStateManager.saveStatesToFile();
             loadLevel("Starting game");
             this.hasLoadedLevel = true;
             this.isMenuBackgroundMap = false;
@@ -969,7 +967,7 @@ public class GameLogic extends GameEngine {
                 Log.a("RustedWarfare", "Runtime.getRuntime().maxMemory()" + String.valueOf(Runtime.getRuntime().maxMemory()));
             }
             if (this.gameThread != null) {
-                this.gameThread.a();
+                this.gameThread.updateLastFrameTime();
             }
             this.accumulator = 0.0f;
             if (this.networkEngine.singleplayerServer && this.networkEngine.networkGameActive) {
@@ -1010,7 +1008,7 @@ public class GameLogic extends GameEngine {
     private void selectAnyOnScreenBuilder() {
         this.gameUI.clearSelection();
         for (BaseUnit baseUnit : BaseUnit.bE) {
-            if (baseUnit.team == this.playerTeam && (baseUnit instanceof OrderableUnit) && baseUnit.canMove() && baseUnit.isVisibleOnScreen() && baseUnit.isAlive() && !baseUnit.u() && !baseUnit.t()) {
+            if (baseUnit.team == this.playerTeam && (baseUnit instanceof OrderableUnit) && baseUnit.canMove() && baseUnit.isVisibleOnScreen() && baseUnit.isAlive() && !baseUnit.isExcludedFromUnitLogic() && !baseUnit.isUnselectable()) {
                 GameEngine.log("selectAnyOnScreenBuilder: found builder");
                 this.gameUI.selectUnit(baseUnit);
                 return;
@@ -1022,13 +1020,13 @@ public class GameLogic extends GameEngine {
     @Override // com.corrodinggames.rts.gameFramework.GameEngine
     /* JADX INFO: renamed from: g */
     public void clearAllObjects() {
-        TransactionalArrayList<GameObject> transactionalArrayListDK = GameObject.dK();
+        TransactionalArrayList<GameObject> transactionalArrayListDK = GameObject.commitAndGetGameObjects();
         Iterator it = transactionalArrayListDK.iterator();
         while (it.hasNext()) {
-            ((GameObject) it.next()).removeForWorldReset();
+            ((GameObject) it.next()).remove();
         }
         BaseUnit.getGlobalUnitList();
-        GameObject.dK();
+        GameObject.commitAndGetGameObjects();
         int size = transactionalArrayListDK.size();
         if (size != 0) {
             GameEngine.logErrorColored("SHOULD_NOT_HAPPEN: we still had " + size + " objects in gameObjectListForLogic after removeAll");
@@ -1044,8 +1042,8 @@ public class GameLogic extends GameEngine {
             }
         }
         BaseUnit.getGlobalUnitList().clear();
-        GameObject.dK().clear();
-        CustomUnit.dD();
+        GameObject.commitAndGetGameObjects().clear();
+        CustomUnit.clearQueuedUnitEvents();
         this.renderList.clear();
     }
 
@@ -1059,7 +1057,7 @@ public class GameLogic extends GameEngine {
             if (!z) {
                 this.replayEngine.g();
             }
-            this.pathfindingEngine.c();
+            this.pathfindingEngine.cancelQueuedPaths();
             clearAllObjects();
             if (!isPC()) {
                 this.musicManager.pause();
@@ -1110,13 +1108,13 @@ public class GameLogic extends GameEngine {
         }
 
         this.showMemoryWarningsIfNeeded();
-        this.recurringGameThreadTasks.a();
-        this.pendingGameThreadTasks.b();
-        this.performanceProfiler.a(ProfilerSection.total);
+        this.recurringGameThreadTasks.runTasks();
+        this.pendingGameThreadTasks.runAndClearTasks();
+        this.performanceProfiler.beginSection(ProfilerSection.total);
         this.networkEngine.b(float1);
         this.activeGameView = this.pendingGameView;
         if (this.activeGameView.isActive()) {
-            this.performanceProfiler.a(ProfilerSection.update);
+            this.performanceProfiler.beginSection(ProfilerSection.update);
 
             while (this.gameThreadRunnableQueue.peek() != null) {
                 Runnable var3 = (Runnable) this.gameThreadRunnableQueue.poll();
@@ -1399,20 +1397,20 @@ public class GameLogic extends GameEngine {
                     }
                 }
 
-                this.pathfindingEngine.a(float1);
+                this.pathfindingEngine.updateQueuedPaths(float1);
                 this.soundEngine.clearPlayingSounds(float1);
                 this.musicManager.update(float1);
-                this.inputController.b();
-                DisabledSteamEngine.a().a(float1);
-                this.performanceProfiler.b(ProfilerSection.update);
-                this.performanceProfiler.a(ProfilerSection.draw);
+                this.inputController.checkControllerCountChange();
+                DisabledSteamEngine.getInstance().update(float1);
+                this.performanceProfiler.endSection(ProfilerSection.update);
+                this.performanceProfiler.beginSection(ProfilerSection.draw);
                 if (!this.shouldSkipNextDraw) {
                     this.drawThreadSafe(float1);
                 }
 
                 this.shouldSkipNextDraw = false;
                 this.clearCurrentLoadingStatus();
-                this.performanceProfiler.b(ProfilerSection.draw);
+                this.performanceProfiler.endSection(ProfilerSection.draw);
                 if (this.shouldAdvanceAfterGameEnd) {
                     this.shouldAdvanceAfterGameEnd = false;
                     Integer var33 = getMapLevel(this.currentMapPath);
@@ -1435,7 +1433,7 @@ public class GameLogic extends GameEngine {
                     } else {
                         GameEngine.log("gotoNextLevel: No next level, finishing");
                         this.hasLoadedLevel = false;
-                        InGameMenuController var40 = this.activeGameView.getInGameMenuController();
+                        GameMenuController var40 = this.activeGameView.getInGameMenuController();
                         if (var40 != null) {
                             var40.b();
                             var40.m();
@@ -1452,9 +1450,9 @@ public class GameLogic extends GameEngine {
                 }
 
                 this.exitGameThread = true;
-                this.endOfFrameTasks.a();
-                this.performanceProfiler.b(ProfilerSection.total);
-                this.performanceProfiler.b();
+                this.endOfFrameTasks.runTasks();
+                this.performanceProfiler.endSection(ProfilerSection.total);
+                this.performanceProfiler.endFrame();
             }
         }
     }
@@ -1473,7 +1471,7 @@ public class GameLogic extends GameEngine {
 
     /* JADX INFO: renamed from: h */
     public void stopAndClose() {
-        InGameMenuController surfaceHolder = this.activeGameView.getInGameMenuController();
+        GameMenuController surfaceHolder = this.activeGameView.getInGameMenuController();
         if (surfaceHolder != null) {
             if (!surfaceHolder.c()) {
                 surfaceHolder.b();
@@ -1500,19 +1498,12 @@ public class GameLogic extends GameEngine {
         this.lastDelta = f;
         evaluate.utils.EngineEvidence.beforeTick();
         this.networkEngine.update(f);
-        int timeBeforeOutcomeFence = this.gameTimeMillis;
-        boolean hadOutcomeFence = this.missionEngine != null && this.missionEngine.linkedWorldState != null
-                && this.missionEngine.linkedWorldState.isOutcomeFenced();
         this.gameTimeMillis = (int) (this.gameTimeMillis + (f * 16.666666f));
-        if (!hadOutcomeFence) CommandQueue.drain();
+        CommandQueue.drain();
         this.commandController.executeAllCommands();
         this.replayEngine.update(f);
         if (com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.playbackFinished()) return;
         this.currentTick++;
-        boolean hasOutcomeFence = this.missionEngine != null && this.missionEngine.linkedWorldState != null
-                && this.missionEngine.linkedWorldState.isOutcomeFenced();
-        if (hadOutcomeFence || hasOutcomeFence) this.gameTimeMillis = timeBeforeOutcomeFence;
-        if (hasOutcomeFence) return;
         ModScheduler.tick();
         PlayerTeam.g(f);
         if (this.tileMap != null) {
@@ -1522,8 +1513,8 @@ public class GameLogic extends GameEngine {
             NetworkEngine.reportDesync("updateAllGame2: deltaSpeed:" + f + " frame:" + this.currentTick);
         }
         BaseUnit.getGlobalUnitList();
-        TransactionalArrayList transactionalArrayListDK = GameObject.dK();
-        Object[] objArrB = transactionalArrayListDK.b();
+        TransactionalArrayList transactionalArrayListDK = GameObject.commitAndGetGameObjects();
+        Object[] objArrB = transactionalArrayListDK.getElements();
         int size = transactionalArrayListDK.size();
         boolean zAy = isInNetworkOrReplay();
         for (int i = 0; i < size; i++) {
@@ -1532,8 +1523,7 @@ public class GameLogic extends GameEngine {
                 NetworkEngine.reportDesyncImportant("JIT bug detected, attempting to correct. before object:" + gameObject.objectId + " frame:" + this.currentTick + " deltaSpeed:" + f);
                 f = this.lastDelta;
             }
-            // A unit handed over to a portal transfer is frozen until the receiving map owns it.
-            if (!(gameObject instanceof BaseUnit) || !((BaseUnit) gameObject).isTransferUnavailable()) {
+            if (!(gameObject instanceof BaseUnit) || !((BaseUnit) gameObject).isDestroyed) {
                 gameObject.update(f);
                 evaluate.utils.EngineEvidence.observeObject(gameObject);
             }
@@ -1546,18 +1536,18 @@ public class GameLogic extends GameEngine {
             ListOperationEntry listOperationEntry = (ListOperationEntry) transactionalArrayListDK.pendingOperations.get(i2);
             if (listOperationEntry.operation == ListOperation.add) {
                 GameObject gameObject2 = (GameObject) listOperationEntry.value;
-                if (!gameObject2.isDestroyed && (!(gameObject2 instanceof BaseUnit) || !((BaseUnit) gameObject2).isTransferUnavailable())) {
+                if (!gameObject2.isDestroyed && (!(gameObject2 instanceof BaseUnit) || !((BaseUnit) gameObject2).isDestroyed)) {
                     gameObject2.update(f);
                     evaluate.utils.EngineEvidence.observeObject(gameObject2);
                 }
             }
         }
-        this.performanceProfiler.a(ProfilerSection.update_geo_indexes);
+        this.performanceProfiler.beginSection(ProfilerSection.update_geo_indexes);
         this.unitSpatialIndex.a();
-        this.performanceProfiler.b(ProfilerSection.update_geo_indexes);
+        this.performanceProfiler.endSection(ProfilerSection.update_geo_indexes);
         OrderableUnit.updateAllUnitCollisions(f);
         CustomUnit.s(f);
-        CustomUnit.a(f, 0);
+        CustomUnit.processQueuedUnitEvents(f, 0);
         UnitEventRuntime.drain();
         this.cleanupCounter++;
         if (this.cleanupCounter >= 1000) {
@@ -1577,27 +1567,27 @@ public class GameLogic extends GameEngine {
                 }
             }
         }
-        this.performanceProfiler.a(ProfilerSection.update_all_team_and_ai);
+        this.performanceProfiler.beginSection(ProfilerSection.update_all_team_and_ai);
         PlayerTeam.updateAllTeams(f);
-        this.performanceProfiler.b(ProfilerSection.update_all_team_and_ai);
+        this.performanceProfiler.endSection(ProfilerSection.update_all_team_and_ai);
         BuildPreview.updateAll(f);
         this.effectManager.update(f);
         this.cloudRenderer.update(f);
-        GameViewUtils.a(f);
+        GameViewUtils.updateDebugDrawItems(f);
         if (this.missionEngine != null) {
-            this.missionEngine.c(f);
+            this.missionEngine.update(f);
         }
-        this.performanceProfiler.a(ProfilerSection.update_groupcontroller);
-        this.formationEngine.a(f);
-        this.performanceProfiler.b(ProfilerSection.update_groupcontroller);
-        this.performanceProfiler.a(ProfilerSection.update_minimap);
+        this.performanceProfiler.beginSection(ProfilerSection.update_groupcontroller);
+        this.formationEngine.update(f);
+        this.performanceProfiler.endSection(ProfilerSection.update_groupcontroller);
+        this.performanceProfiler.beginSection(ProfilerSection.update_minimap);
         this.minimap.update(f);
-        this.performanceProfiler.b(ProfilerSection.update_minimap);
-        this.pathfindingEngine.b(f);
+        this.performanceProfiler.endSection(ProfilerSection.update_minimap);
+        this.pathfindingEngine.update(f);
         if (this.teamStats != null) {
             this.teamStats.update();
         }
-        this.gameStatistics.b();
+        this.gameStatistics.update();
         evaluate.utils.EngineEvidence.afterTick();
         com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.afterTick();
         com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.afterTick(this);
@@ -1709,9 +1699,9 @@ public class GameLogic extends GameEngine {
                 beginPostProcessing(this.postBaseBuffer);
                 try {
                     this.renderGraphicsEngine.b(ArgbColor.a(0, 0, 0));
-                    this.performanceProfiler.a(ProfilerSection.draw_game);
+                    this.performanceProfiler.beginSection(ProfilerSection.draw_game);
                     drawGame(f);
-                    this.performanceProfiler.b(ProfilerSection.draw_game);
+                    this.performanceProfiler.endSection(ProfilerSection.draw_game);
                     endPostProcessing(this.postBaseBuffer);
                     this.postBaseBuffer.b();
                     if (!this.postDisplacementBuffer.a()) {
@@ -1736,16 +1726,15 @@ public class GameLogic extends GameEngine {
                     throw th2;
                 }
             } else {
-                this.performanceProfiler.a(ProfilerSection.draw_game);
+                this.performanceProfiler.beginSection(ProfilerSection.draw_game);
                 drawGame(f);
-                this.performanceProfiler.b(ProfilerSection.draw_game);
+                this.performanceProfiler.endSection(ProfilerSection.draw_game);
             }
-            notifyWorldFrameRendered();
-            boolean isNativeHudVisible = UiRegistry.isNativeHudVisible();
+            boolean isNativeHudVisible = ModFrontendBridge.isNativeHudVisible();
             if (includeUi && !isGamePaused() && isNativeHudVisible) {
-                this.performanceProfiler.a(ProfilerSection.draw_gui);
+                this.performanceProfiler.beginSection(ProfilerSection.draw_gui);
                 drawUI(f);
-                this.performanceProfiler.b(ProfilerSection.draw_gui);
+                this.performanceProfiler.endSection(ProfilerSection.draw_gui);
             }
             if (includeUi && !com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.active()
                     && (this.settingsEngine.showFps || com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaMode.active())
@@ -1769,13 +1758,6 @@ public class GameLogic extends GameEngine {
             if (f2 != 1.0f) {
                 this.renderGraphicsEngine.j();
             }
-        }
-    }
-
-    private void notifyWorldFrameRendered() {
-        Runnable listener = this.worldFrameRenderedListener;
-        if (listener != null) {
-            listener.run();
         }
     }
 
@@ -1814,17 +1796,17 @@ public class GameLogic extends GameEngine {
 
     public void drawGame(float float2) {
         if (this.hasLoadedLevel) {
-            this.performanceProfiler.a(ProfilerSection.update_game_shouldDraw);
-            this.renderListBuffer.b();
+            this.performanceProfiler.beginSection(ProfilerSection.update_game_shouldDraw);
+            this.renderListBuffer.clearFast();
             this.selectedWaypointDrawCount = 0;
             boolean var3 = false;
-            GameObject[] var4 = BaseUnit.fastGameObjectList.a();
+            GameObject[] var4 = BaseUnit.fastGameObjectList.getElements();
             int var5 = GameObject.fastGameObjectList.size();
 
             for (int var6 = 0; var6 < var5; var6++) {
                 GameObject var7 = var4[var6];
                 boolean var8 = var7.shouldDraw;
-                boolean var9 = var7.a(this);
+                boolean var9 = var7.shouldDraw(this);
                 var7.shouldDraw = var9;
                 if (var8 != var9) {
                     var3 = true;
@@ -1839,8 +1821,8 @@ public class GameLogic extends GameEngine {
                 var3 = true;
             }
 
-            this.performanceProfiler.b(ProfilerSection.update_game_shouldDraw);
-            this.performanceProfiler.a(ProfilerSection.update_game_sortRender);
+            this.performanceProfiler.endSection(ProfilerSection.update_game_shouldDraw);
+            this.performanceProfiler.beginSection(ProfilerSection.update_game_sortRender);
             if (var3) {
                 GameObjectArrayList var12 = this.renderList;
                 this.renderList = this.renderListBuffer;
@@ -1851,15 +1833,15 @@ public class GameLogic extends GameEngine {
                 Collections.sort(this.renderList, GameObject.ei);
             }
 
-            this.performanceProfiler.b(ProfilerSection.update_game_sortRender);
-            this.performanceProfiler.a(ProfilerSection.draw_setup);
-            this.performanceProfiler.a(ProfilerSection.draw_setup_clip);
+            this.performanceProfiler.endSection(ProfilerSection.update_game_sortRender);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_setup);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_setup_clip);
             this.renderGraphicsEngine.i();
             this.renderGraphicsEngine.a(this.screenClipRect);
-            this.performanceProfiler.b(ProfilerSection.draw_setup_clip);
-            this.performanceProfiler.a(ProfilerSection.draw_setup_fill);
+            this.performanceProfiler.endSection(ProfilerSection.draw_setup_clip);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_setup_fill);
             this.drawOutOfBoundsBackground(float2);
-            this.performanceProfiler.b(ProfilerSection.draw_setup_fill);
+            this.performanceProfiler.endSection(ProfilerSection.draw_setup_fill);
             if (this.settingsEngine.renderFancyWater) {
                 GraphicsEngine rootGraphicsBackend = this.previousRenderGraphicsEngine != null
                         ? this.previousRenderGraphicsEngine
@@ -1896,18 +1878,18 @@ public class GameLogic extends GameEngine {
                 this.renderGraphicsEngine.j();
             }
 
-            this.performanceProfiler.a(ProfilerSection.draw_setup_drawMap);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_setup_drawMap);
             if (this.tileMap != null && this.shouldUpdateFogRenderPass()) {
                 this.tileMap.updateFogRenderPass(float2);
             }
 
-            this.performanceProfiler.b(ProfilerSection.draw_setup_drawMap);
+            this.performanceProfiler.endSection(ProfilerSection.draw_setup_drawMap);
             this.applyZoomTransform();
             this.renderGraphicsEngine.a(this.viewportClipRect);
             boolean var13 = this.shouldDrawUnitIcons();
-            this.pathfindingEngine.c(float2);
-            this.performanceProfiler.b(ProfilerSection.draw_setup);
-            GameObject[] var14 = this.renderList.a();
+            this.pathfindingEngine.renderDebug(float2);
+            this.performanceProfiler.endSection(ProfilerSection.draw_setup);
+            GameObject[] var14 = this.renderList.getElements();
             int var15 = this.renderList.size();
             this.shouldDrawHighDetailEffects = true;
             this.shouldDrawMediumDetailEffects = true;
@@ -1935,11 +1917,11 @@ public class GameLogic extends GameEngine {
             }
 
             BuildPreview.drawAll(float2);
-            this.performanceProfiler.a(ProfilerSection.draw_game_effects);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_game_effects);
             this.effectManager.getEffectCount(float2);
             this.effectManager.drawEffect(float2, 1);
-            this.performanceProfiler.b(ProfilerSection.draw_game_effects);
-            this.performanceProfiler.a(ProfilerSection.draw_game_unit);
+            this.performanceProfiler.endSection(ProfilerSection.draw_game_effects);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_game_unit);
             if (var13) {
                 if (this.gameUI.getSelectedUnitCount() == 0) {
                     BaseUnit.bI.a(255, 195, 195, 195);
@@ -2004,10 +1986,10 @@ public class GameLogic extends GameEngine {
 
             this.shouldDrawSmallUnitShadows = true;
             this.shouldDrawUnitShadows = true;
-            this.performanceProfiler.b(ProfilerSection.draw_game_unit);
-            this.performanceProfiler.a(ProfilerSection.draw_game_effects);
+            this.performanceProfiler.endSection(ProfilerSection.draw_game_unit);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_game_effects);
             this.effectManager.drawEffect(float2, 2);
-            this.performanceProfiler.b(ProfilerSection.draw_game_effects);
+            this.performanceProfiler.endSection(ProfilerSection.draw_game_effects);
 
             for (int var23 = 0; var23 < var15; var23++) {
                 GameObject var30 = var14[var23];
@@ -2018,15 +2000,15 @@ public class GameLogic extends GameEngine {
 
             this.cloudRenderer.draw(float2);
             if (this.missionEngine != null) {
-                this.missionEngine.a(float2);
+                this.missionEngine.draw(float2);
             }
 
             this.handleFloat(float2);
-            GameViewUtils.b(float2);
+            GameViewUtils.renderDebugDrawItems(float2);
             this.unitSpatialIndex.c(float2);
-            this.performanceProfiler.a(ProfilerSection.draw_end);
+            this.performanceProfiler.beginSection(ProfilerSection.draw_end);
             this.renderGraphicsEngine.j();
-            this.performanceProfiler.b(ProfilerSection.draw_end);
+            this.performanceProfiler.endSection(ProfilerSection.draw_end);
         }
     }
 
@@ -2035,11 +2017,11 @@ public class GameLogic extends GameEngine {
     public void drawUI(float f) {
         this.gameUI.processTouchInput(f);
         if (this.missionEngine != null) {
-            this.missionEngine.b(f);
+            this.missionEngine.drawHud(f);
         }
         this.minimap.draw(f);
         if (this.settingsEngine.showFps && this.pauseTransition == 0.0f) {
-            this.performanceProfiler.c();
+            this.performanceProfiler.drawOverlay();
         }
         if (this.isLookModeEnabled) {
             this.renderGraphicsEngine.a("Look Mode", this.halfScreenWidth, this.halfScreenHeight, this.loadingPaint);
@@ -2368,7 +2350,7 @@ public class GameLogic extends GameEngine {
     BaseUnit findRandomUnit(PlayerTeam playerTeam) {
         int i = 0;
         for (BaseUnit baseUnit : BaseUnit.bE) {
-            if (!baseUnit.u() && (baseUnit.team == playerTeam || playerTeam == null)) {
+            if (!baseUnit.isExcludedFromUnitLogic() && (baseUnit.team == playerTeam || playerTeam == null)) {
                 i++;
             }
         }
@@ -2376,7 +2358,7 @@ public class GameLogic extends GameEngine {
             int randomIntInRange = Utility.getRandomIntInRange(0, i - 1);
             int i2 = 0;
             for (BaseUnit baseUnit2 : BaseUnit.bE) {
-                if (!baseUnit2.u() && (baseUnit2.team == playerTeam || playerTeam == null)) {
+                if (!baseUnit2.isExcludedFromUnitLogic() && (baseUnit2.team == playerTeam || playerTeam == null)) {
                     if (i2 == randomIntInRange) {
                         return baseUnit2;
                     }

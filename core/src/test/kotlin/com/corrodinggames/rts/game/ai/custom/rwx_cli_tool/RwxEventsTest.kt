@@ -421,7 +421,7 @@ class RwxEventCollectorTest {
 
     private open class Unit : Artillery(true) {
         var visible = true
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
     }
 
     @BeforeTest fun setup() {
@@ -524,9 +524,9 @@ class RwxEventCollectorTest {
 
     @Test fun `lethal engine damage records loss and kill before removal changes unit state`() {
         fun victim(id: Long, hostile: Boolean) = object : Unit() {
-            override fun bu() { isDead = true; posX = 999f }
+            override fun markDestroyed() { isDead = true; posX = 999f }
             override fun e() = true
-            override fun bt() { }
+            override fun cleanupAfterRemoval() { }
         }.apply {
             objectId = id; team = if (hostile) enemy else us
             posX = 100f; posY = 200f; currentHealth = 10f; buildProgress = 1f

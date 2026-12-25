@@ -6,7 +6,7 @@ import io.github.rwx.PlatformStorage
 import io.github.rwx.geometry.Rect
 import io.github.rwx.geometry.RectF
 import io.github.rwx.render.canvas.Paint
-import io.github.rwx.render.frame.GameCanvasBlendMode
+import io.github.rwx.render.canvas.CanvasBlendMode
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.locks.Lock
@@ -64,7 +64,7 @@ class HeadlessGraphics(private val storage: PlatformStorage, private val target:
     override fun a(texture: Texture?, rect: Rect?, paint: Paint?, i: Int, i2: Int, i3: Int, i4: Int) = Unit
     override fun a(texture: Texture?, rectF: RectF?, paint: Paint?, f: Float, f2: Float, i: Int, i2: Int) = Unit
     override fun b(i: Int) = Unit
-    override fun a(i: Int, mode: GameCanvasBlendMode?) = Unit
+    override fun a(i: Int, mode: CanvasBlendMode?) = Unit
     override fun a(str: String?, f: Float, f2: Float, paint: Paint?, paint2: Paint?, f3: Float) = Unit
     override fun a(str: String?, f: Float, f2: Float, paint: Paint?) = Unit
     override fun b(rect: Rect?, paint: Paint?) = Unit

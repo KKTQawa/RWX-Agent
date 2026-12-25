@@ -65,7 +65,7 @@ public final class AiUpgrades {
     /** 引擎自己的四道检查：AI 禁用 / 可用 / 可支付 / 房间规则。 */
     public static boolean canIssue(OrderableUnit unit, AbstractUnitAction action) {
         if (unit == null || action == null) return false;
-        return !action.isAiDisabled(unit) && action.b(unit) && action.canAfford(unit, false)
+        return !action.isAiDisabled(unit) && action.isEnabled(unit) && action.canAfford(unit, false)
                 && !action.isNotAvailable(unit);
     }
 

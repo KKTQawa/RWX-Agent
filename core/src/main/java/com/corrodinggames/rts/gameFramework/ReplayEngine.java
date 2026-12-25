@@ -172,7 +172,7 @@ public class ReplayEngine {
             if (replayWriter == null) {
                 GameEngine.logWarningAndStack("Failed to record chat message, replay might have already stopped");
             } else {
-                replayWriter.a(replayCommand);
+                replayWriter.addCommand(replayCommand);
             }
         }
     }
@@ -190,7 +190,7 @@ public class ReplayEngine {
             if (replayWriter == null) {
                 GameEngine.logWarningAndStack("Failed to save resync, replay might have already stopped");
             } else {
-                replayWriter.a(replayCommand);
+                replayWriter.addCommand(replayCommand);
             }
         }
     }
@@ -212,7 +212,7 @@ public class ReplayEngine {
             ReplayCommand replayCommand = new ReplayCommand();
             replayCommand.command = command.cloneCommand();
             replayCommand.tick = i;
-            replayWriter.a(replayCommand);
+            replayWriter.addCommand(replayCommand);
             com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.nativeRecorded(command);
             this.checksumCounter++;
             if (this.checksumCounter > 5) {
@@ -221,7 +221,7 @@ public class ReplayEngine {
                 ReplayCommand replayCommand2 = new ReplayCommand();
                 replayCommand2.checksum = f();
                 replayCommand2.tick = gameEngine.currentTick;
-                replayWriter.a(replayCommand2);
+                replayWriter.addCommand(replayCommand2);
             }
         }
     }
@@ -254,7 +254,7 @@ public class ReplayEngine {
             }
             replayCommand.checksumData = gameOutputStream.toByteArray();
             replayCommand.tick = gameEngine.currentTick;
-            this.replayWriter.a(replayCommand);
+            this.replayWriter.addCommand(replayCommand);
         }
     }
 
@@ -264,7 +264,7 @@ public class ReplayEngine {
             try {
                 try {
                     if (this.replayWriter != null) {
-                        this.replayWriter.a();
+                        this.replayWriter.stopRecording();
                         try {
                             this.writerThread.join();
                         } catch (InterruptedException e2) {
@@ -447,7 +447,7 @@ public class ReplayEngine {
             int replayGlobalSeed = Integer.MIN_VALUE;
             if ("seed".equals(firstBlock)) {
                 replayGlobalSeed = this.gameInputStream.readInt();
-                this.gameInputStream.d("seed");
+                this.gameInputStream.endBlock("seed");
                 firstBlock = this.gameInputStream.startBlockAndGetName();
             }
             if (!"gamesave".equals(firstBlock)) {
@@ -459,7 +459,7 @@ public class ReplayEngine {
             gameEngine.gameSaver.readSaveFromStream(this.gameInputStream, false, false, false);
             com.corrodinggames.rts.game.ai.custom.micro.MicroRuntime.replayLoaded();
             this.N = false;
-            this.gameInputStream.d("gamesave");
+            this.gameInputStream.endBlock("gamesave");
             if (gameEngine.playerTeam != null && !gameEngine.playerTeam.isSpectatorTeamColor()) {
                 this.rwxPresentation.setViewTeamId(gameEngine.playerTeam.teamId);
             }
@@ -658,12 +658,12 @@ public class ReplayEngine {
         String strStartBlockAndGetName = this.gameInputStream.startBlockAndGetName();
         if (RwxReplayPresentation.VIEW_BLOCK.equals(strStartBlockAndGetName)) {
             this.rwxPresentation.setViewTeamId(this.gameInputStream.readInt());
-            this.gameInputStream.d(strStartBlockAndGetName);
+            this.gameInputStream.endBlock(strStartBlockAndGetName);
             return true;
         }
         if (RwxReplayPresentation.RESULT_BLOCK.equals(strStartBlockAndGetName)) {
             this.rwxPresentation.setRecordedOutcome(RwxReplayPresentation.Outcome.fromWire(this.gameInputStream.readUTF()));
-            this.gameInputStream.d(strStartBlockAndGetName);
+            this.gameInputStream.endBlock(strStartBlockAndGetName);
             return true;
         }
         if ("rc".equals(strStartBlockAndGetName)) {
@@ -674,7 +674,7 @@ public class ReplayEngine {
             commandCreateCommand.deserializeCommand(this.gameInputStream);
             commandCreateCommand.isReplayCommand = true;
             replayCommand.command = commandCreateCommand;
-            this.gameInputStream.d("rc");
+            this.gameInputStream.endBlock("rc");
             this.nextCommand = replayCommand;
             this.commandCount++;
             this.lastCommandTick = replayCommand.tick;
@@ -713,7 +713,7 @@ public class ReplayEngine {
             replayCommand2.tick = this.gameInputStream.readInt();
             replayCommand2.isChecksumCommand = true;
             this.nextCommand = replayCommand2;
-            this.gameInputStream.d("wait");
+            this.gameInputStream.endBlock("wait");
             return true;
         }
         if ("cs".equals(strStartBlockAndGetName)) {
@@ -737,7 +737,7 @@ public class ReplayEngine {
                     a("checksum: checksums are matching frameNumber:" + gameEngine.currentTick);
                 }
             }
-            this.gameInputStream.d("cs");
+            this.gameInputStream.endBlock("cs");
             return true;
         }
         if ("es".equals(strStartBlockAndGetName)) {
@@ -748,7 +748,7 @@ public class ReplayEngine {
                 }
                 GameInputStream gameInputStream = new GameInputStream(this.gameInputStream.readBytesWithLength());
                 boolean z = false;
-                if (UnitPrice.a(gameInputStream.readByte(), 1)) {
+                if (UnitPrice.isFlagSetAt(gameInputStream.readByte(), 1)) {
                     z = true;
                 }
                 if (z) {
@@ -772,7 +772,7 @@ public class ReplayEngine {
                 }
             }
             this.checksumOkLogged = true;
-            this.gameInputStream.d("es");
+            this.gameInputStream.endBlock("es");
             return true;
         }
         if ("resync".equals(strStartBlockAndGetName)) {
@@ -795,7 +795,7 @@ public class ReplayEngine {
             }
             gameEngine.networkEngine.applyChangedSetup(f2, "replay");
             gameEngine.networkEngine.J = f3;
-            this.gameInputStream.d("resync");
+            this.gameInputStream.endBlock("resync");
             return true;
         }
         if ("chat".equals(strStartBlockAndGetName)) {
@@ -806,7 +806,7 @@ public class ReplayEngine {
             replayCommand3.chatMessage.b = this.gameInputStream.readNullableString();
             replayCommand3.chatMessage.c = this.gameInputStream.readNullableString();
             this.nextCommand = replayCommand3;
-            this.gameInputStream.d("chat");
+            this.gameInputStream.endBlock("chat");
             return true;
         }
         if ("end".equals(strStartBlockAndGetName)) {
@@ -830,16 +830,16 @@ public class ReplayEngine {
                     gameEngine.playerTeam = editorOrBuilder.team;
                 }
             }
-            this.gameInputStream.d("end");
+            this.gameInputStream.endBlock("end");
             GameEngine.log("number of replay commands issued:" + this.executedCommandCount);
             return false;
         }
         if ("endReplayMetaData".equals(strStartBlockAndGetName)) {
-            this.gameInputStream.d("endReplayMetaData");
+            this.gameInputStream.endBlock("endReplayMetaData");
             return true;
         }
         GameEngine.log("updateGameFrame", "Unknown command block:" + strStartBlockAndGetName);
-        this.gameInputStream.d(strStartBlockAndGetName);
+        this.gameInputStream.endBlock(strStartBlockAndGetName);
         return true;
     }
 

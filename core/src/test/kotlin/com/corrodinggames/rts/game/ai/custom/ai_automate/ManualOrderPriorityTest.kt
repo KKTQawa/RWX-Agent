@@ -27,7 +27,7 @@ class ManualOrderPriorityTest {
     private var nextId = 980000L
 
     private class Factory : LandFactory(true) {
-        override fun b(texture: Texture?) {}
+        override fun setSizeFromTexture(texture: Texture?) {}
         override fun getAvailableActions(): ArrayList<AbstractUnitAction> =
             arrayListOf(QueueUnitAction(UnitTypeEnum.tank))
     }

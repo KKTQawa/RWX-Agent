@@ -51,7 +51,8 @@ public abstract class CustomUnitToolAction extends AbstractUnitAction {
         return false;
     }
 
-    public OrderableUnit K() {
+    /* JADX INFO: renamed from: K */
+    public OrderableUnit getSelectedUnit() {
         OrderableUnit orderableUnit = null;
         for (GameObject gameObject : GameObject.fastGameObjectList) {
             if (gameObject instanceof OrderableUnit) {
@@ -64,9 +65,10 @@ public abstract class CustomUnitToolAction extends AbstractUnitAction {
         return orderableUnit;
     }
 
-    public boolean L() {
+    /* JADX INFO: renamed from: L */
+    public boolean isSelectedUnitControllable() {
         GameEngine gameEngine = GameEngine.getInstance();
-        OrderableUnit orderableUnitK = K();
+        OrderableUnit orderableUnitK = getSelectedUnit();
         if (orderableUnitK != null) {
             return (orderableUnitK instanceof EditorOrBuilder) || gameEngine.playerTeam == orderableUnitK.team;
         }
@@ -74,7 +76,8 @@ public abstract class CustomUnitToolAction extends AbstractUnitAction {
     }
 
     @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-    public String d() {
+    /* JADX INFO: renamed from: d */
+    public String getSelectionDisplayText() {
         return getDisplayName();
     }
 
@@ -87,7 +90,7 @@ public abstract class CustomUnitToolAction extends AbstractUnitAction {
     @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
     /* JADX INFO: renamed from: s */
     public boolean isWaitingForTarget() {
-        if (!L()) {
+        if (!isSelectedUnitControllable()) {
             return true;
         }
         return false;

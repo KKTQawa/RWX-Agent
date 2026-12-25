@@ -4,7 +4,6 @@ plugins {
     id("java-library")
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.kotlin.compose)
 }
 
 kotlin {
@@ -52,13 +51,13 @@ tasks.processResources {
 
 dependencies {
     api(project(":mod-api"))
-    implementation(libs.compose.runtime)
     // The Compose desktop host supplies Skiko and its platform native library.
     // Keep AWT classes out of Android's transitive runtime dependencies.
     compileOnly(libs.skiko.awt)
     compileOnly(libs.httpclient)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.websockets)
     implementation(libs.commons.compress)
     api(libs.kotlinx.coroutines.core)
     api(libs.tomlkt)

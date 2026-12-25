@@ -243,7 +243,7 @@ final class RwxMapEntityCodes {
         if (unit == null) return null;
         String typeId;
         try {
-            typeId = unit.r() == null ? null : unit.r().v();
+            typeId = unit.getUnitType() == null ? null : unit.getUnitType().getUnitTypeId();
         } catch (RuntimeException error) {
             return null;
         }

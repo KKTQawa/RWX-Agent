@@ -170,7 +170,7 @@ final class RsiOrders {
                         || action.getActionType() == ActionType.targetGround && at == null
                         || at != null && !first.a(action, at.x(), at.y())) return INVALID_TARGET;
             }
-            int cost = action.isCancel() ? 0 : Math.max(0, action.getPrice().a());
+            int cost = action.isCancel() ? 0 : Math.max(0, action.getPrice().getCredits());
             if (cost > 0 && cost > remaining - reserve) return INSUFFICIENT_CREDITS;
             if (!action.canAfford(first, false)) return ACTION_UNAVAILABLE;
             remaining -= cost;

@@ -40,13 +40,13 @@ public class GameStatistic {
         ArrayList arrayList = new ArrayList();
         StatisticsData statisticsDataA = null;
         if (gameEngine.playerTeam != null) {
-            statisticsDataA = gameEngine.gameStatistics.a(gameEngine.playerTeam);
+            statisticsDataA = gameEngine.gameStatistics.getStatisticsForTeam(gameEngine.playerTeam);
         }
         if (statisticsDataA != null) {
             if (gameEngine.missionEngine != null && gameEngine.missionEngine.isSurvival) {
-                arrayList.add(new GameStatistic("Lasted till wave: " + gameEngine.missionEngine.r, VariableScope.nullOrMissingString));
+                arrayList.add(new GameStatistic("Lasted till wave: " + gameEngine.missionEngine.waveNumber, VariableScope.nullOrMissingString));
                 if (!gameEngine.missionEngine.survivalWavesClassic) {
-                    arrayList.add(new GameStatistic("Wave difficulty: " + gameEngine.networkEngine.c(gameEngine.missionEngine.y), VariableScope.nullOrMissingString));
+                    arrayList.add(new GameStatistic("Wave difficulty: " + gameEngine.networkEngine.c(gameEngine.missionEngine.aiDifficulty), VariableScope.nullOrMissingString));
                 }
             }
             arrayList.add(new GameStatistic("Game Time", Utility.formatDuration(gameEngine.gameTimeMillis / 1000)));

@@ -1,11 +1,12 @@
 package io.github.rwx.mod
 
 import com.corrodinggames.rts.gameFramework.GameEngine
+import com.corrodinggames.rts.gameFramework.mod.ModInfo
 import com.corrodinggames.rts.gameFramework.mod.ModManager
 import io.github.rwx.PlatformStorage
 import io.github.rwx.PreferenceStorage
-import io.github.rwx.mod.asset.JvmModAssetKeyStore
-import io.github.rwx.ui.model.ModEntry
+import io.github.rwx.mod.registry.ModFrontendBridge
+import io.github.rwx.mod.ModCatalogEntry
 import java.io.File
 import java.util.*
 
@@ -21,7 +22,7 @@ class ModRepository(
 
     fun hasEnabledMods(): Boolean = liveModManager()?.mods?.any { !it.disabled } == true
 
-    fun listMods(): List<ModEntry> {
+    fun listMods(): List<ModCatalogEntry> {
         val manager = liveModManager() ?: return emptyList()
         if (manager.mods.isEmpty()) {
             this.runCatching {
@@ -32,15 +33,17 @@ class ModRepository(
             it.manifest
         }
         val legacyModEntries = manager.mods.mapNotNull { modInfo ->
-            ModEntry(
-                (jvmModManifests.firstOrNull { it.id == modInfo.id }
-                    ?: modInfo).apply {
-                    if (this is JvmModManifest)
-                        this.description = modInfo.fullDescription
-                },
+            val manifest = (jvmModManifests.firstOrNull { it.id == modInfo.id }
+                ?: modInfo).apply {
+                if (this is JvmModManifest)
+                    this.description = modInfo.fullDescription
+            }
+            ModCatalogEntry(
+                manifest,
                 !modInfo.disabled,
-                modInfo.errorsAndWarnings,
-                modInfo.path
+                modInfo.statusMessage(),
+                modInfo.path,
+                hasSettingsPanel = ModFrontendBridge.hasSettingsPanel(manifest.id),
             )
         }
         return legacyModEntries
@@ -51,30 +54,14 @@ class ModRepository(
         if (!source.exists()) {
             return ModImportResult(false, "Import failed: file does not exist")
         }
-        if (source.isFile && source.extension.lowercase(Locale.ROOT) in ASSET_CREDENTIAL_EXTENSIONS) {
-            return runCatching {
-                val imported = JvmModAssetKeyStore(storage).importFile(source)
-                ModImportResult(
-                    true,
-                    "Imported JVM mod asset ${imported.kind.name.lowercase().replace('_', ' ')} " +
-                            "${imported.id.take(12)}...",
-                )
-            }.getOrElse { error ->
-                ModImportResult(false, "Credential import failed: ${error.message ?: error.javaClass.simpleName}")
-            }
-        }
-        if (!source.isModSourceCandidate()) {
-            return ModImportResult(false, "Import failed: unsupported mod source")
+        if (!source.isModFileCandidate()) {
+            return ModImportResult(false, "Import failed: unsupported mod file")
         }
 
         val targetRoot = storage.unitsDir.file.also { it.mkdirs() }
         val target = uniqueDestination(targetRoot, source.name)
         return runCatching {
-            if (source.isDirectory) {
-                source.copyRecursively(target, overwrite = false)
-            } else {
-                source.copyTo(target, overwrite = false)
-            }
+            source.copyTo(target, overwrite = false)
             liveModManager()?.let { manager ->
                 manager.loadAllMods()
                 manager.loadModSelection()
@@ -131,16 +118,22 @@ class ModRepository(
     private fun liveModManager(): ModManager? =
         GameEngine.getInstance()?.modManager
 
-    private fun File.isModSourceCandidate(): Boolean {
-        if (isDirectory) return containsModInfo()
-        if (!isFile) return false
-        return extension.lowercase(Locale.ROOT) in SUPPORTED_MOD_FILE_EXTENSIONS
+    private fun ModInfo.statusMessage(): String? {
+        val messages = buildList {
+            firstError?.let(::add)
+            errors.forEach { if (it != firstError) add(it) }
+        }
+        if (messages.isEmpty()) return errorsAndWarnings
+        val shown = messages.take(3)
+        val hidden = messages.size - shown.size
+        return buildString {
+            append(shown.joinToString("\n"))
+            if (hidden > 0) append("\n$hidden more errors...")
+        }
     }
 
-    private fun File.containsModInfo(): Boolean =
-        walkTopDown()
-            .onEnter { dir -> toPath().relativize(dir.toPath()).nameCount <= MAX_MOD_INFO_DEPTH }
-            .any { file -> file.isFile && file.name.equals(MOD_INFO_FILE, ignoreCase = true) }
+    private fun File.isModFileCandidate(): Boolean =
+        isFile && extension.lowercase(Locale.ROOT) in SUPPORTED_MOD_FILE_EXTENSIONS
 
     private fun uniqueDestination(root: File, sourceName: String): File {
         val first = File(root, sourceName)
@@ -159,9 +152,6 @@ class ModRepository(
     }
 
     companion object {
-        private const val MOD_INFO_FILE = "mod-info.txt"
-        private const val MAX_MOD_INFO_DEPTH = 4
-        private val ASSET_CREDENTIAL_EXTENSIONS = setOf("rwxkey", "rwxpub", "rwxlicense")
         private val SUPPORTED_MOD_FILE_EXTENSIONS = setOf("rwmod", "zip", "jar", "ini")
     }
 }

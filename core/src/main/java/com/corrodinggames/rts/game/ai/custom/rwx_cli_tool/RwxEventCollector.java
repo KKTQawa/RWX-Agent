@@ -72,7 +72,7 @@ final class RwxEventCollector extends UnitEventListener {
         return store.since(seq);
     }
 
-    @Override public void a(BaseUnit attacker, BaseUnit victim, Object unused) { }
+    @Override public void onUnitKilled(BaseUnit attacker, BaseUnit victim, Object unused) { }
 
     @Override public void damaged(BaseUnit unit, BaseUnit attacker) {
         if (!active() || unit.team != owner) return;
@@ -119,7 +119,7 @@ final class RwxEventCollector extends UnitEventListener {
         if (!active()) return;
         Set<Long> current = new HashSet<>();
         for (BaseUnit enemy : enemies) {
-            if (!enemy.d(owner)) continue;
+            if (!enemy.isVisibleToTeam(owner)) continue;
             current.add(enemy.objectId);
             Integer since = visibleSince.get(enemy.objectId);
             if (since == null) { visibleSince.put(enemy.objectId, world.gameTimeMillis); continue; }
@@ -148,9 +148,9 @@ final class RwxEventCollector extends UnitEventListener {
         if (unit == null || unit.team == null) return null;
         String relation = unit.team.teamId < 0 ? "neutral" : unit.team == owner ? "self"
                 : owner.c(unit.team) ? "enemy" : "ally";
-        boolean visible = !"enemy".equals(relation) || unit.d(owner);
-        String name = names.computeIfAbsent(unit.r(), type -> RwxUnitNames.english(type, type.v()));
-        return new EventEntity(unit.objectId, unit.r().v(), name, unit.team.teamId, relation,
+        boolean visible = !"enemy".equals(relation) || unit.isVisibleToTeam(owner);
+        String name = names.computeIfAbsent(unit.getUnitType(), type -> RwxUnitNames.english(type, type.getUnitTypeId()));
+        return new EventEntity(unit.objectId, unit.getUnitType().getUnitTypeId(), name, unit.team.teamId, relation,
                 visible ? unit.posX : null, visible ? unit.posY : null);
     }
 

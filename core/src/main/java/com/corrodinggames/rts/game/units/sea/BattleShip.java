@@ -42,7 +42,8 @@ public class BattleShip extends WaterUnit {
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit
     /* JADX INFO: renamed from: b, reason: merged with bridge method [inline-methods] */
-    public UnitTypeEnum r() {
+    /* JADX INFO: renamed from: r */
+    public UnitTypeEnum getUnitType() {
         return UnitTypeEnum.battleShip;
     }
 
@@ -101,7 +102,7 @@ public class BattleShip extends WaterUnit {
     public BattleShip(boolean z) {
         super(z);
         this.boundingRect = new Rect();
-        b(battleShipTexture_alive);
+        setSizeFromTexture(battleShipTexture_alive);
         this.radius = 20.0f;
         this.displayRadius = this.radius;
         this.maxHealth = 1200.0f;
@@ -113,7 +114,7 @@ public class BattleShip extends WaterUnit {
     public boolean e() {
         GameEngine.getInstance().effectManager.createSmallExplosion(this.posX, this.posY, this.posZ);
         this.baseTexture = battleShipTexture;
-        S(0);
+        setDrawLayer(0);
         this.isAlive = false;
         return true;
     }
@@ -220,7 +221,7 @@ public class BattleShip extends WaterUnit {
         if (!super.c(f)) {
             return false;
         }
-        GameViewUtils.a((OrderableUnit) this);
+        GameViewUtils.drawUnitEffects((OrderableUnit) this);
         return true;
     }
 
@@ -275,7 +276,7 @@ public class BattleShip extends WaterUnit {
     @Override // com.corrodinggames.rts.game.units.BaseUnit, com.corrodinggames.rts.gameFramework.GameObject
     public void e(float f) {
         super.e(f);
-        GameViewUtils.a(this, m());
+        GameViewUtils.drawCircle(this, m());
     }
 
     @Override // com.corrodinggames.rts.game.units.OrderableUnit

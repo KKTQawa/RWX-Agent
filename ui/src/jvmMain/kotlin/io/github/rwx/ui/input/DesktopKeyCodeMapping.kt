@@ -3,16 +3,11 @@ package io.github.rwx.ui.input
 import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.input.key.*
 import com.corrodinggames.rts.gameFramework.utility.SlickToAndroidKeycodes.AndroidCodes
-import io.github.rwx.settings.KeyBindingInput
+import io.github.rwx.ui.settings.KeyBindingInput
 import java.awt.event.KeyEvent as AwtKeyEvent
 
 internal data class BindingStroke(val keyCode: Int, val modifiers: Int)
 
-/** Shared by the game canvas and overlays so captured key bindings work in both. */
-fun desktopGameKeyCode(code: Int, location: Int = AwtKeyEvent.KEY_LOCATION_STANDARD): Int? =
-    DesktopKeyCodeMapping.gameKeyCode(code, location)
-
-/** AWT key identity, not typed characters: Shift+1 must remain Shift+1, not the '!' character. */
 internal object DesktopKeyCodeMapping {
     fun stroke(event: KeyEvent): BindingStroke? {
         // The engine has no Meta/AltGr modifier bit; never silently turn those chords into plain keys.

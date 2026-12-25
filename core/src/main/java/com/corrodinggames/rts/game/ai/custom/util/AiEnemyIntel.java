@@ -105,7 +105,7 @@ public final class AiEnemyIntel {
         Map<Long, Integer> alive = new HashMap<>();
         for (BaseUnit unit : BaseUnit.bE) {
             if (unit == null || unit.isDead) continue;
-            int index = indexOf(unit.r());
+            int index = indexOf(unit.getUnitType());
             if (index >= 0) alive.put(unit.objectId, index);
         }
 
@@ -124,7 +124,7 @@ public final class AiEnemyIntel {
         if (context != null) {
             for (BaseUnit unit : context.visibleEnemies()) {
                 if (unit == null) continue;
-                if (indexOf(unit.r()) < 0) continue;
+                if (indexOf(unit.getUnitType()) < 0) continue;
                 remembered.add(unit.objectId);
             }
         }

@@ -8,7 +8,6 @@ import io.github.rwx.PlatformStorage
 import io.github.rwx.geometry.Rect
 import io.github.rwx.geometry.RectF
 import io.github.rwx.render.canvas.*
-import io.github.rwx.render.frame.*
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL12
@@ -319,14 +318,14 @@ class SlickGraphicsEngine private constructor(
         g.clear()
     }
 
-    override fun a(i: Int, mode: GameCanvasBlendMode?) {
+    override fun a(i: Int, mode: CanvasBlendMode?) {
         when (mode) {
-            GameCanvasBlendMode.Clear -> {
+            CanvasBlendMode.Clear -> {
                 b(i)
                 runCatching { activeGraphics()?.clearAlphaMap() }
             }
 
-            GameCanvasBlendMode.ClearAlpha -> {
+            CanvasBlendMode.ClearAlpha -> {
                 runCatching { activeGraphics()?.clearAlphaMap() }
             }
 
@@ -559,6 +558,15 @@ class SlickGraphicsEngine private constructor(
         shaderTexture: Texture? = null,
     ) {
         val g = activeGraphics() ?: return
+        val filter = if (paint?.isFilterBitmap() == true || shaderTexture?.o == true) {
+            GL11.GL_LINEAR
+        } else {
+            GL11.GL_NEAREST
+        }
+        if (image.filter != filter) {
+            g.flushBuffer()
+            image.setFilter(if (filter == GL11.GL_LINEAR) Image.FILTER_LINEAR else Image.FILTER_NEAREST)
+        }
         var left = transform.x(dstLeft)
         var top = transform.y(dstTop)
         var right = transform.x(dstRight)
@@ -842,7 +850,7 @@ class SlickGraphicsEngine private constructor(
             block()
             return
         }
-        shaderProgram.f()
+        shaderProgram.reloadSourcesIfChanged()
         val binding = shaderState.bindings.getOrPut(shaderProgram) { SlickShaderBinding() }
         val sourcesChanged = binding.sources != (shaderProgram.vertexSource to shaderProgram.fragmentSource)
         if (shaderState.currentShader !== shaderProgram || sourcesChanged) {
@@ -853,11 +861,11 @@ class SlickGraphicsEngine private constructor(
                 block()
                 return
             }
-            shaderProgram.a(paint, texture)
+            shaderProgram.applyUniforms(paint, texture)
             uploadShaderUniforms(shaderProgram, binding)
             shaderState.currentShader = shaderProgram
         } else {
-            val callbackChanged = shaderProgram.a(paint, texture)
+            val callbackChanged = shaderProgram.applyUniforms(paint, texture)
             if (callbackChanged || binding.hasUniformChanges(shaderProgram)) {
                 graphics.flushBuffer()
                 uploadShaderUniforms(shaderProgram, binding)
@@ -897,12 +905,12 @@ class SlickGraphicsEngine private constructor(
             if (uniformLocation == -1) {
                 binding.uniformSnapshots[shaderUniform] = uniformSnapshot
                 if (binding.missingUniforms.add(shaderUniform)) {
-                    shaderProgram.b("Unknown parameter: " + shaderUniform.name)
+                    shaderProgram.logMessage("Unknown parameter: " + shaderUniform.name)
                     val uniformCount = GL20.glGetProgrami(binding.programId, GL20.GL_ACTIVE_UNIFORMS)
                     for (i in 0 until uniformCount) {
                         val uniformSize = BufferUtils.createIntBuffer(1)
                         val uniformType = BufferUtils.createIntBuffer(1)
-                        shaderProgram.b(
+                        shaderProgram.logMessage(
                             "Possible parameter: " + GL20.glGetActiveUniform(
                                 binding.programId,
                                 i,
@@ -969,7 +977,7 @@ class SlickGraphicsEngine private constructor(
                             shaderUniform.floatValues[3],
                         )
 
-                        else -> shaderProgram.b(
+                        else -> shaderProgram.logMessage(
                             "Unhandled parameter size: " + shaderUniform.name + " - " + shaderUniform.floatValues.size
                         )
                     }
@@ -988,7 +996,7 @@ class SlickGraphicsEngine private constructor(
             GL20.glUseProgram(binding.programId)
             return true
         }
-        shaderProgram.b("Compiling shader")
+        shaderProgram.logMessage("Compiling shader")
         val vertexShader = compileSlickShaderPart(shaderProgram, GL20.GL_VERTEX_SHADER, shaderProgram.vertexSource)
         val fragmentShader =
             compileSlickShaderPart(shaderProgram, GL20.GL_FRAGMENT_SHADER, shaderProgram.fragmentSource)
@@ -997,7 +1005,7 @@ class SlickGraphicsEngine private constructor(
         }
         val programId = GL20.glCreateProgram()
         if (programId == 0) {
-            shaderProgram.c("could not create program; check ShaderProgram.isSupported()")
+            shaderProgram.logError("could not create program; check ShaderProgram.isSupported()")
             return false
         }
         GL20.glAttachShader(programId, vertexShader)
@@ -1010,7 +1018,7 @@ class SlickGraphicsEngine private constructor(
         }
         shaderProgram.d = shaderProgram.d?.trim() ?: ""
         if (linkStatus == 0) {
-            shaderProgram.c(if (shaderProgram.d.isNotEmpty()) shaderProgram.d else "Could not link program")
+            shaderProgram.logError(if (shaderProgram.d.isNotEmpty()) shaderProgram.d else "Could not link program")
             return false
         }
         binding.programId = programId
@@ -1025,7 +1033,7 @@ class SlickGraphicsEngine private constructor(
     private fun compileSlickShaderPart(shaderProgram: ShaderProgram, type: Int, source: String): Int {
         val shader = GL20.glCreateShader(type)
         if (shader == 0) {
-            shaderProgram.c("could not create shader object; check ShaderProgram.isSupported()")
+            shaderProgram.logError("could not create shader object; check ShaderProgram.isSupported()")
             return shader
         }
         GL20.glShaderSource(shader, source)
@@ -1036,7 +1044,7 @@ class SlickGraphicsEngine private constructor(
             shaderProgram.d += shaderName(type) + " compile log:\n" + infoLog + "\n"
         }
         if (compileStatus == 0) {
-            shaderProgram.c(
+            shaderProgram.logError(
                 if (shaderProgram.d.isNotEmpty()) shaderProgram.d else "Could not compile " + shaderName(
                     type
                 )
@@ -1154,10 +1162,10 @@ class SlickGraphicsEngine private constructor(
 
     private fun slickBlendModeForPaint(paint: Paint?): SlickBlendMode? {
         when (paint?.getBlendMode()) {
-            GameCanvasBlendMode.Source -> return SlickBlendMode.Source
-            GameCanvasBlendMode.Add -> return SlickBlendMode.Add
-            GameCanvasBlendMode.Multiply -> return SlickBlendMode.Multiply
-            GameCanvasBlendMode.Screen -> return SlickBlendMode.Screen
+            CanvasBlendMode.Source -> return SlickBlendMode.Source
+            CanvasBlendMode.Add -> return SlickBlendMode.Add
+            CanvasBlendMode.Multiply -> return SlickBlendMode.Multiply
+            CanvasBlendMode.Screen -> return SlickBlendMode.Screen
             else -> Unit
         }
         return when (val filter = paint?.h()) {

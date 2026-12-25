@@ -12,8 +12,7 @@ import java.io.File
 @Serializable
 data class P2PConfig(
     val webrtc: WebRtcConfig = WebRtcConfig(),
-    val discovery: DiscoveryConfig = DiscoveryConfig(),
-    val lobby: LobbyConfig = LobbyConfig()
+    val discovery: DiscoveryConfig = DiscoveryConfig()
 ) {
     val webrtcIceServers: List<String>
         get() = webrtc.iceServers
@@ -45,6 +44,8 @@ data class P2PConfig(
 
     @Serializable
     data class DiscoveryConfig(
+        @TomlComment("Interval for the lobby service tick, including room announcements and discovery refreshes.")
+        val roomAnnounceIntervalMs: Long = 3000L,
         val service: ServiceDiscoveryConfig = ServiceDiscoveryConfig(),
     )
 
@@ -55,13 +56,11 @@ data class P2PConfig(
         val urls: List<String> = listOf(
             "https://p2p-lobby-services.shuangx339.workers.dev"
         ),
-        val refreshIntervalMs: Long = 15000L,
+        val refreshIntervalMs: Long = 30000L,
         val timeoutMs: Int = 15000,
         val maxBytes: Int = 262144,
         val maxRoomsPerUrl: Int = 200,
-        val publish: ServicePublishConfig = ServicePublishConfig(),
-        val signalPollIntervalMs: Long = 2000L,
-        val signalMaxEnvelopes: Int = 20
+        val publish: ServicePublishConfig = ServicePublishConfig()
     )
 
     @Serializable
@@ -69,15 +68,9 @@ data class P2PConfig(
         @TomlComment("Optional: publish this client's hosted room to the lobby service.")
         val enable: Boolean = true,
         val timeoutMs: Int = 15000,
-        val updateIntervalMs: Long = 15000L,
+        val updateIntervalMs: Long = 120000L,
         val roomTtlMs: Long = 600000L,
         val deleteOnClose: Boolean = true
-    )
-
-    @Serializable
-    data class LobbyConfig(
-        val roomAnnounceIntervalMs: Long = 3000L,
-        val roomTtlMs: Long = 15000L
     )
 
     fun normalized(): P2PConfig {
@@ -91,8 +84,6 @@ data class P2PConfig(
                     urls = discovery.service.urls
                         .filter { it.startsWith("http://") || it.startsWith("https://") }
                         .distinct(),
-                    signalPollIntervalMs = discovery.service.signalPollIntervalMs.coerceIn(500L, 10000L),
-                    signalMaxEnvelopes = discovery.service.signalMaxEnvelopes.coerceIn(1, 200),
                 )
             )
         )

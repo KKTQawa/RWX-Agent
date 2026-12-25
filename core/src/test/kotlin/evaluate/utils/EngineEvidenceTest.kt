@@ -16,10 +16,10 @@ import java.nio.file.Path
 import kotlin.test.*
 
 class EngineEvidenceTest {
-    private class FixtureUnit : Artillery(true) { override fun d(team: PlayerTeam?) = true }
+    private class FixtureUnit : Artillery(true) { override fun isVisibleToTeam(team: PlayerTeam?) = true }
     private class FixtureBuilder : Artillery(true) {
-        override fun r() = UnitTypeEnum.builder
-        override fun d(team: PlayerTeam?) = true
+        override fun getUnitType() = UnitTypeEnum.builder
+        override fun isVisibleToTeam(team: PlayerTeam?) = true
     }
     private fun withEvidence(
         label: String? = null,

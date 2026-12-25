@@ -379,7 +379,7 @@ public class Minimap {
 
     /* JADX INFO: renamed from: g */
     public void setup() {
-        long jA = PerformanceProfiler.a();
+        long jA = PerformanceProfiler.getCurrentTimeNanos();
         GameEngine.log("--setting up minimap--");
         GameEngine gameEngine = GameEngine.getInstance();
         updateDimensions();
@@ -436,7 +436,7 @@ public class Minimap {
         this.fogRefreshDelayTimer = 50.0f;
         drawFog(0.0f, 1.0f);
         this.isSetup = true;
-        GameEngine.log("Minimap map render took:" + PerformanceProfiler.a(PerformanceProfiler.a(jA)));
+        GameEngine.log("Minimap map render took:" + PerformanceProfiler.formatMillis(PerformanceProfiler.getElapsedMillisSince(jA)));
     }
 
     /* JADX INFO: renamed from: a */
@@ -605,7 +605,7 @@ public class Minimap {
                 }
                 int i13 = 0;
                 if (playerTeamK.getUnitCount(true, false) > 0) {
-                    BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+                    BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
                     int size = BaseUnit.bE.size();
                     for (int i14 = 0; i14 < size; i14++) {
                         BaseUnit baseUnit = baseUnitArrA[i14];
@@ -618,7 +618,7 @@ public class Minimap {
                     paint.a((float) i7);
                     LineDrawer lineDrawer = getLineDrawer(i13, paint);
                     lineDrawer.drawAsPoints = !gameEngine.settingsEngine.renderWithLineWidth;
-                    BaseUnit[] baseUnitArrA2 = BaseUnit.bE.a();
+                    BaseUnit[] baseUnitArrA2 = BaseUnit.bE.getElements();
                     int size2 = BaseUnit.bE.size();
                     for (int i15 = 0; i15 < size2; i15++) {
                         BaseUnit baseUnit2 = baseUnitArrA2[i15];
@@ -646,7 +646,7 @@ public class Minimap {
                     }
                 }
                 int i16 = 0;
-                Object[] objArrB = BuildPreview.activePreviews.b();
+                Object[] objArrB = BuildPreview.activePreviews.getElements();
                 int size3 = BuildPreview.activePreviews.size();
                 for (int i17 = 0; i17 < size3; i17++) {
                     BuildPreview buildPreview = (BuildPreview) objArrB[i17];
@@ -657,7 +657,7 @@ public class Minimap {
                 if (i16 > 0) {
                     paint2.a((float) i7);
                     LineDrawer lineDrawer2 = getLineDrawer(i16, paint2);
-                    Object[] objArrB2 = BuildPreview.activePreviews.b();
+                    Object[] objArrB2 = BuildPreview.activePreviews.getElements();
                     int size4 = BuildPreview.activePreviews.size();
                     for (int i18 = 0; i18 < size4; i18++) {
                         BuildPreview buildPreview2 = (BuildPreview) objArrB2[i18];
@@ -690,11 +690,11 @@ public class Minimap {
         this.elementPositionsDirty = false;
         this.lastElementUpdateX = (int) this.x;
         this.lastElementUpdateY = (int) this.y;
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
-            if (!baseUnit.isDead && baseUnit.transportContainer == null && baseUnit.isVisibleToLocalPlayer() && baseUnit.c_() && !baseUnit.u()) {
+            if (!baseUnit.isDead && baseUnit.transportContainer == null && baseUnit.isVisibleToLocalPlayer() && baseUnit.shouldShowOnMinimap() && !baseUnit.isExcludedFromUnitLogic()) {
                 Point pointWorldToScreen = worldToScreen(baseUnit.posX, baseUnit.posY);
                 baseUnit.minimapScreenX = pointWorldToScreen.worldX;
                 baseUnit.minimapScreenY = pointWorldToScreen.worldY;
@@ -703,7 +703,7 @@ public class Minimap {
                 baseUnit.hasMinimapPosition = false;
             }
         }
-        Object[] objArrB = BuildPreview.activePreviews.b();
+        Object[] objArrB = BuildPreview.activePreviews.getElements();
         int size2 = BuildPreview.activePreviews.size();
         for (int i2 = 0; i2 < size2; i2++) {
             BuildPreview buildPreview = (BuildPreview) objArrB[i2];
@@ -861,7 +861,7 @@ public class Minimap {
         boolean z = false;
         boolean z2 = false;
         boolean z3 = false;
-        Object[] objArrA = Projectile.a.a();
+        Object[] objArrA = Projectile.a.getElements();
         int i = Projectile.a.size;
         for (int i2 = 0; i2 < i; i2++) {
             if (((Projectile) objArrA[i2]).isNuke) {

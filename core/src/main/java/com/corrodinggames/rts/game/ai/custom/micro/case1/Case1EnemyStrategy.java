@@ -32,7 +32,7 @@ public final class Case1EnemyStrategy implements AiStrategy {
         if(activeAfterFrames>0){activeAfterFrames-=delta;return;}
         if(context.tick()<nextDecisionTick)return;
         nextDecisionTick=context.tick()+12;
-        List<OrderableUnit> units=context.ownUnits().stream().filter(u->u.r().v().equals("c_mammothTank")).sorted(Comparator.comparingLong(u->u.objectId)).toList();
+        List<OrderableUnit> units=context.ownUnits().stream().filter(u->u.getUnitType().getUnitTypeId().equals("c_mammothTank")).sorted(Comparator.comparingLong(u->u.objectId)).toList();
         if(units.isEmpty())return;
         pressure.keySet().removeIf(id->units.stream().noneMatch(u->u.objectId==id));
         List<BaseUnit> enemies=context.visibleEnemies().stream().filter(u->u.team.teamId==Case1Duel.SELF_TEAM).sorted(Comparator.comparingLong(u->u.objectId)).toList();
@@ -50,7 +50,7 @@ public final class Case1EnemyStrategy implements AiStrategy {
             if(lowHealth||target==null||target.isDead) {
                 target=enemies.stream().min(Comparator.comparingDouble(u->Math.hypot(u.posX-unit.posX,u.posY-unit.posY))).orElse(null);
             }
-            if(target!=null&&!target.isDead&&target.team!=null&&target.team.teamId==Case1Duel.SELF_TEAM&&target.r().v().equals("mechMinigun")) {
+            if(target!=null&&!target.isDead&&target.team!=null&&target.team.teamId==Case1Duel.SELF_TEAM&&target.getUnitType().getUnitTypeId().equals("mechMinigun")) {
                 double distance=Math.hypot(unit.posX-target.posX,unit.posY-target.posY);
                 float range=unit.m();
                 BaseUnit threat=target;

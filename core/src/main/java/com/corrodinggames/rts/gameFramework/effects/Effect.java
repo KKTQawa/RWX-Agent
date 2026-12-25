@@ -192,7 +192,7 @@ public final class Effect {
 
     /* JADX INFO: renamed from: a */
     public static GamePaint getFreshTexture() {
-        return GameViewUtils.b();
+        return GameViewUtils.createBasicPaint();
     }
 
     /* JADX INFO: renamed from: a */
@@ -222,7 +222,7 @@ public final class Effect {
                     f2 += this.parentObject.posY;
                     f3 += this.parentObject.posZ;
                 }
-                this.template.alsoEmitEffectsOnDeath.a(f, f2, f3, this.rotation, this.parentObject, 0, this.emitRecursionDepth);
+                this.template.alsoEmitEffectsOnDeath.spawn(f, f2, f3, this.rotation, this.parentObject, 0, this.emitRecursionDepth);
             }
         }
     }
@@ -294,7 +294,7 @@ public final class Effect {
         this.endColor = -1;
         this.endColorTransitionTime = -1.0f;
         this.colorPaint.a((ColorFilter) null);
-        this.colorPaint.a((io.github.rwx.render.frame.GameCanvasBlendMode) null);
+        this.colorPaint.a((CanvasBlendMode) null);
         this.hasColorFilterApplied = false;
         this.colorPaint.a((DisplacementEffect) null);
         this.colorPaint.a((ShaderProgram) null);
@@ -455,7 +455,7 @@ public final class Effect {
                         f3 += this.parentObject.posY;
                         f4 += this.parentObject.posZ;
                     }
-                    this.template.trailEffect.a(f2, f3, f4, this.rotation, this.parentObject, 0, this.emitRecursionDepth);
+                    this.template.trailEffect.spawn(f2, f3, f4, this.rotation, this.parentObject, 0, this.emitRecursionDepth);
                 }
             }
         }
@@ -665,15 +665,15 @@ public final class Effect {
                 }
             }
             if (this.effectManager.texture != null) {
-                DisplacementEffect koolDisplacementEffect = EffectManager.displacementEffect;
-                koolDisplacementEffect.configure(this.effectManager.texture, 0.12f * gameEngine.zoom);
-                this.colorPaint.a(koolDisplacementEffect);
+                DisplacementEffect displacementEffect = EffectManager.displacementEffect;
+                displacementEffect.configure(this.effectManager.texture, 0.12f * gameEngine.zoom);
+                this.colorPaint.a(displacementEffect);
                 ShaderProgram shaderProgram = EffectManager.shader;
-                shaderProgram.a("screenBase", this.effectManager.texture);
-                shaderProgram.b("screenBaseSize", this.effectManager.texture);
-                shaderProgram.a("u_resolution", gameEngine.screenWidth, gameEngine.screenHeight);
-                shaderProgram.a("u_offsetBy", 0.12f * gameEngine.zoom);
-                shaderProgram.a("u_uiScaling", 1.0f);
+                shaderProgram.setUniformTexture("screenBase", this.effectManager.texture);
+                shaderProgram.setUniformTextureSize("screenBaseSize", this.effectManager.texture);
+                shaderProgram.setUniformFloat2("u_resolution", gameEngine.screenWidth, gameEngine.screenHeight);
+                shaderProgram.setUniformFloat("u_offsetBy", 0.12f * gameEngine.zoom);
+                shaderProgram.setUniformFloat("u_uiScaling", 1.0f);
                 this.colorPaint.a(shaderProgram);
                 z4 = true;
             }

@@ -3,29 +3,29 @@ package io.github.rwx
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.ComponentActivity
-import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.isVisible
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.corrodinggames.rts.game.GameLogic
 import com.corrodinggames.rts.game.map.TileMap
 import com.corrodinggames.rts.gameFramework.GameEngine
-import io.github.rwx.app.launchOnIO
+import com.corrodinggames.rts.gameFramework.MusicManager
+import io.github.rwx.session.launchOnIO
+import io.github.rwx.audio.AndroidMediaMusicFactory
 import io.github.rwx.geometry.Point
+import io.github.rwx.geometry.Viewport
 import io.github.rwx.input.MultiTouchPointerState
 import io.github.rwx.platform.CoreGameView
-import io.github.rwx.render.frame.GameFrame
-import io.github.rwx.render.frame.GameViewport
 import io.github.rwx.session.GameSession
-import io.github.rwx.session.GameSessionRendererProfile
-import io.github.rwx.ui.BattleRoomUiBridge
-import io.github.rwx.ui.InGameMenuController
+import io.github.rwx.session.BattleRoomRuntime
+import io.github.rwx.session.GameMenuController
 import kotlin.math.roundToInt
-import androidx.core.view.isVisible
 
 internal class AndroidGameSession(
     override var renderBackend: AndroidRenderBackend,
@@ -41,7 +41,7 @@ internal class AndroidGameSession(
     private var visibilityUpdate: Runnable? = null
     private var framePresenter: AndroidFramePresenter? = null
     private var graphicsEngine: AndroidGraphicsEngine? = null
-    private var appliedViewport: GameViewport = GameViewport(0, 0)
+    private var appliedViewport: Viewport = Viewport(0, 0)
     private var appliedRenderSurfaceScale: Float = 0f
 
     @Volatile
@@ -56,17 +56,9 @@ internal class AndroidGameSession(
     @Volatile
     private var requestedPausedBackground = false
 
-    private var pausedForResumeBackground = false
-    private var resumeBackgroundFrameReady = false
+    private var pausedForBackground = false
+    private var pausedBackgroundFrameReady = false
 
-    init {
-        configureRendererProfile(
-            GameSessionRendererProfile(
-                usesFrameCommandRendering = false,
-                usesNativeSurfaceForResumeBackground = true,
-            )
-        )
-    }
 
     fun attach(activity: ComponentActivity, host: FrameLayout, composeView: ComposeView) {
         checkMainThread()
@@ -93,8 +85,8 @@ internal class AndroidGameSession(
         activity.lifecycle.addObserver(observer)
     }
 
-    fun viewport(): GameViewport =
-        GameViewport(framePresenter?.view?.width ?: 0, framePresenter?.view?.height ?: 0).resolved()
+    fun viewport(): Viewport =
+        Viewport(framePresenter?.view?.width ?: 0, framePresenter?.view?.height ?: 0)
 
     private fun matchParentLayoutParams() = FrameLayout.LayoutParams(
         FrameLayout.LayoutParams.MATCH_PARENT,
@@ -133,7 +125,7 @@ internal class AndroidGameSession(
                     TileMap.bindGraphicsBackend(replacement)
                 }
             }
-            appliedViewport = GameViewport(0, 0)
+            appliedViewport = Viewport(0, 0)
             appliedRenderSurfaceScale = 0f
 
             val presenter = createPresenter(activity)
@@ -192,9 +184,9 @@ internal class AndroidGameSession(
             host = null
             composeView = null
             visibilityRequestInitialized = false
-            appliedViewport = GameViewport(0, 0)
+            appliedViewport = Viewport(0, 0)
             appliedRenderSurfaceScale = 0f
-            resumeBackgroundFrameReady = false
+            pausedBackgroundFrameReady = false
             view.clearTouchSnapshot()
         }
     }
@@ -204,32 +196,40 @@ internal class AndroidGameSession(
         framePresenter?.pause()
         view.pause()
         view.clearTouchSnapshot()
+        suspendMusicPlayback()
     }
 
     fun onResume() {
         resumed = true
-        resumeBackgroundFrameReady = false
+        pausedBackgroundFrameReady = false
         view.onResume()
         framePresenter?.takeIf { it.view.isVisible }?.resume()
+        resumeMusicPlayback()
+    }
+
+    private fun suspendMusicPlayback() {
+        (MusicManager.musicFactory as? AndroidMediaMusicFactory)?.suspendPlayback()
+    }
+
+    private fun resumeMusicPlayback() {
+        (MusicManager.musicFactory as? AndroidMediaMusicFactory)?.resumePlayback()
     }
 
     override fun submitPointer(screenX: Float, screenY: Float, isDown: Boolean, pointerId: Int) {
-        if (linkedInputBlocked) return
         view.submitPointer(screenX, screenY, isDown, pointerId)
     }
 
     override fun movePointer(screenX: Float, screenY: Float) {
-        if (linkedInputBlocked) return
         view.movePointer(screenX, screenY)
     }
 
     override fun updateFrame(
-        viewport: GameViewport,
+        viewport: Viewport,
         deltaSeconds: Float,
         drainVisibleLayerBuffers: Boolean,
-    ): GameFrame {
+    ) {
         if (loadState.asyncMapLoadInProgress || modReloadInProgress) {
-            return lastFrame
+            return
         }
         if (loadState.menuBackgroundActive && (!requestedGameVisible || !requestedOverlay)) {
             setGameVisible(true, viewport, uiOverlay = true)
@@ -243,29 +243,29 @@ internal class AndroidGameSession(
             val presenter = framePresenter
             val androidGraphics = graphicsEngine
             if (presenter == null || androidGraphics == null || !presenter.isReady()) {
-                if (pausedForResumeBackground) {
-                    return lastFrame
+                if (pausedForBackground) {
+                    return
                 }
                 runGameLoop(engine, deltaSeconds, skipDraw = true)
-                return lastFrame
+                return
             }
 
-            if (pausedForResumeBackground && resumeBackgroundFrameReady) {
-                return lastFrame
+            if (pausedForBackground && pausedBackgroundFrameReady) {
+                return
             }
 
             val frame = presenter.acquireFrame()
             if (frame == null) {
-                if (pausedForResumeBackground) {
-                    return lastFrame
+                if (pausedForBackground) {
+                    return
                 }
                 runGameLoop(engine, deltaSeconds, skipDraw = true)
-                return lastFrame
+                return
             }
             var submitFrame = false
             try {
                 androidGraphics.beginFrame(frame.graphics, engine.screenWidth.toInt(), engine.screenHeight.toInt())
-                if (pausedForResumeBackground) {
+                if (pausedForBackground) {
                     renderPausedBackgroundFrame(engine)
                 } else {
                     runGameLoop(engine, deltaSeconds)
@@ -282,11 +282,9 @@ internal class AndroidGameSession(
                     frame.cancel()
                 }
             }
-            lastFrame = GameFrame(viewport, emptyList())
-            if (pausedForResumeBackground) {
-                resumeBackgroundFrameReady = true
+            if (pausedForBackground) {
+                pausedBackgroundFrameReady = true
             }
-            return lastFrame
         }
     }
 
@@ -318,9 +316,7 @@ internal class AndroidGameSession(
         }
     }
 
-    override fun currentFrame(): GameFrame = lastFrame
-
-    override fun prepareMenuBackgroundAsync(viewport: GameViewport) {
+    override fun prepareMenuBackgroundAsync(viewport: Viewport) {
         val state = loadState
         if (state.menuBackgroundActive) {
             return
@@ -343,7 +339,6 @@ internal class AndroidGameSession(
             }
         }
         val issuedGeneration = generation ?: return
-        lastFrame = GameFrame(viewport, emptyList())
         logger.info { "Preparing Android Canvas RW menu background asynchronously" }
         launchOnIO("${renderBackend.name.lowercase()}-menu-background-loader") {
             loadMenuBackgroundInBackground(viewport, issuedGeneration)
@@ -356,7 +351,7 @@ internal class AndroidGameSession(
                 (state.asyncMapLoadInProgress && state.asyncMapLoadPath == MENU_BACKGROUND_REQUEST)
     }
 
-    override fun adoptStartedGameFromEngine(viewport: GameViewport): Boolean =
+    override fun adoptStartedGameFromEngine(viewport: Viewport): Boolean =
         synchronized(gameLock) {
             val engine = gameEngine ?: GameEngine.getInstance() ?: return@synchronized false
             if (engine.networkEngine?.gameHasBeenStarted != true) return@synchronized false
@@ -370,8 +365,8 @@ internal class AndroidGameSession(
             // The original Android battleroom runs startGameCommon() before opening
             // InGameActivity. Android has no renderer callback equivalent to SlickGame's, so
             // complete that load here before exposing the GameView.
-            BattleRoomUiBridge.setupGame()
-            val activeMapPath = linkedViewedMapPath ?: activeRunningMapPath(engine) ?: return@synchronized false
+            BattleRoomRuntime.setupGame()
+            val activeMapPath = activeRunningMapPath(engine) ?: return@synchronized false
 
             updateLoadState {
                 it.copy(
@@ -392,12 +387,11 @@ internal class AndroidGameSession(
         view.submitPointer(0f, 0f, false, -1)
     }
 
-    override fun loadPendingMapNow(): GameFrame =
-        updateFrame(lastViewport, 0f)
+    override fun loadPendingMapNow() = updateFrame(lastViewport, 0f)
 
     override fun setGameVisible(
         visible: Boolean,
-        viewport: GameViewport,
+        viewport: Viewport,
         uiOverlay: Boolean,
         pausedBackground: Boolean,
     ) {
@@ -420,9 +414,9 @@ internal class AndroidGameSession(
                 engine?.hasLoadedLevel == true &&
                 !engine.isMenuBackgroundMap &&
                 !engine.isNetworkGameActive()
-            if (pausedForResumeBackground != shouldPauseForBackground) {
-                pausedForResumeBackground = shouldPauseForBackground
-                resumeBackgroundFrameReady = false
+            if (pausedForBackground != shouldPauseForBackground) {
+                pausedForBackground = shouldPauseForBackground
+                pausedBackgroundFrameReady = false
             }
         }
         visibilityUpdate?.let(mainHandler::removeCallbacks)
@@ -464,13 +458,12 @@ internal class AndroidGameSession(
         }
     }
 
-    override fun ensureStarted(viewport: GameViewport): GameEngine {
+    override fun ensureStarted(viewport: Viewport): GameEngine {
         gameEngine?.let { return it }
         val androidGraphics = graphicsEngine
             ?: throw IllegalStateException("Android Canvas session is not attached")
-        val resolvedViewport = viewport.resolved()
-        val width = resolvedViewport.width
-        val height = resolvedViewport.height
+        val width = viewport.width
+        val height = viewport.height
         GameEngine.screenSize = Point(width, height)
         GameEngine.graphicsEngine = androidGraphics
         GameEngine.externalGameLoopDriver = true
@@ -482,10 +475,9 @@ internal class AndroidGameSession(
         return engine
     }
 
-    override fun applyViewport(engine: GameEngine, viewport: GameViewport) {
-        val resolvedViewport = viewport.resolved()
-        val physicalWidth = resolvedViewport.width
-        val physicalHeight = resolvedViewport.height
+    override fun applyViewport(engine: GameEngine, viewport: Viewport) {
+        val physicalWidth = viewport.width
+        val physicalHeight = viewport.height
         val doubleScale = engine.settingsEngine.renderDoubleScale
         val renderSurfaceScale = if (doubleScale) 2f else 1f
         val logicalWidth = if (doubleScale) (physicalWidth / 2).coerceAtLeast(1) else physicalWidth
@@ -499,11 +491,11 @@ internal class AndroidGameSession(
         engine.updateWindowResolution(logicalWidth, logicalHeight, renderSurfaceScale)
         graphicsEngine?.a(logicalWidth, logicalHeight)
         view.onSizeChanged()
-        appliedViewport = GameViewport(physicalWidth, physicalHeight)
+        appliedViewport = Viewport(physicalWidth, physicalHeight)
         appliedRenderSurfaceScale = renderSurfaceScale
     }
 
-    private fun loadMenuBackgroundInBackground(requestedViewport: GameViewport, generation: Long) {
+    private fun loadMenuBackgroundInBackground(requestedViewport: Viewport, generation: Long) {
         val startedAt = System.nanoTime()
         var loadedCurrentRequest = false
         runCatching {
@@ -570,7 +562,7 @@ internal class AndroidGameSession(
     }
 
     private class AndroidCoreGameView(
-        private val menuController: InGameMenuController,
+        private val menuController: GameMenuController,
     ) : CoreGameView {
         private val pointerState = MultiTouchPointerState()
         private val pointerXs = FloatArray(MAX_TOUCH_POINTERS)
@@ -588,7 +580,7 @@ internal class AndroidGameSession(
 
         override fun isRendering(): Boolean = rendering
 
-        override fun getInGameMenuController(): InGameMenuController = menuController
+        override fun getInGameMenuController(): GameMenuController = menuController
 
         override fun onResume() {
             surfaceActive = true

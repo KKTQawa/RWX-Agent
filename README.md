@@ -8,7 +8,8 @@ RWX-Agent 基于 RWX 仓库扩展修改，并定期同步上游源码。网站�
 
 ## 最近更新
 
-- **同步官方 1.1.4**：并入上游 [`yomi2539/RWX`](https://github.com/yomi2539/RWX) 的 v1.1.4（地图联通多人、桌面无头批量运行、Skia 后端性能优化、P2P 功能消息等），本仓库的自定义 AI、命令终端与评测扩展全部保留。
+- **同步官方 1.2.1 主分支**。并入新版主菜单、渲染与输入修复、Steam 创意工坊和内置区域控制模组，保留本仓库的自定义 AI、命令终端与评测扩展。旧地图联通模式随官方版本移除。上游变更见 [yomi2539/RWX](https://github.com/yomi2539/RWX)。
+- **三个内置模型**。铁桶 3.0 偏前期经济积累，铁桶 3.1 更早投入进攻，水桶 1.0 针对岛屿和沿海图调优。录像与 125 维参数对照见 [黑盒优化](https://kktqawa.github.io/RWX-Agent/optimization.html)。
 - **基本评测流程框架**：`evaluate/` 提供完整对局的启动、证据采集与两轮离线分析；评估等级与情报量是两根独立的轴，可组合成对照实验。管理员入口见 [`evaluate/README.md`](evaluate/README.md)。
 - **微操实验 ×4**：`CASE1-duel`、`CASE2-LTE`、`CASE3-Transport`、`CASE4-Retreat` 四组独立场景，各自带地图生成、授权命令集、自动录像与结果指标，见 [`evaluate/micro/`](evaluate/micro/)。
 - **微操开发接口**：运行时只认 `MicroCase` / `MicroSession` 两个接口，新增一个 case 只需在 case 自己的类里声明、并在 `MicroCaseRegistry` 注册一行，不必改 `MicroRuntime`、`MicroConfig`、`MicroCommandProfile`；见 [`evaluate/micro/README.md`](evaluate/micro/README.md) 第 5 节。
@@ -30,6 +31,8 @@ RWX-Agent 基于 RWX 仓库扩展修改，并定期同步上游源码。网站�
 ```powershell
 .\gradlew.bat :desktop:rwxCliRun
 ```
+
+Windows 安装包用 `:desktop:packageExe`，Android 调试 APK 用 `:android:assembleDebug`。两者均通过 Gradle Wrapper 执行。
 
 ## 增加自定义 AI
 

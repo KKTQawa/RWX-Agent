@@ -2,7 +2,7 @@ package io.github.rwx.session
 
 import com.corrodinggames.rts.gameFramework.network.GameModeType
 import com.corrodinggames.rts.gameFramework.network.GameRoomSettings
-import io.github.rwx.ui.model.BattleRoomPlayer
+import io.github.rwx.session.BattleRoomPlayerSnapshot
 
 data class GameLoadingStatus(
     val text: String = "Loading...",
@@ -12,31 +12,6 @@ data class GameLoadingStatus(
     init {
         require(progress == null || progress in 0.0f..1.0f) { "progress must be null or in 0..1" }
     }
-}
-
-data class GameSessionRendererProfile(
-    /** True for GameFrame command presentation; false when the platform owns a native surface. */
-    val usesFrameCommandRendering: Boolean = true,
-    val canStartNewSessionInPlace: Boolean = false,
-    val usesNativeSurfaceForResumeBackground: Boolean = false,
-)
-
-data class MapSnapshot(
-    val mapPath: String,
-    val saveBytes: ByteArray,
-    val battleRoomConfig: BattleRoomLaunchConfig? = null,
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is MapSnapshot) return false
-        return mapPath == other.mapPath &&
-                saveBytes.contentEquals(other.saveBytes) &&
-                battleRoomConfig == other.battleRoomConfig
-    }
-
-    override fun hashCode(): Int =
-        31 * (31 * mapPath.hashCode() + saveBytes.contentHashCode()) +
-                battleRoomConfig.hashCode()
 }
 
 data class BattleRoomCoreConfig(
@@ -73,7 +48,7 @@ data class BattleRoomSnapshot(
     val room: BattleRoomCoreConfig,
     val mapDisplayName: String,
     val mapTypeLabel: String,
-    val players: List<BattleRoomPlayer>,
+    val players: List<BattleRoomPlayerSnapshot>,
     val isHost: Boolean,
     val isNetworkMultiplayer: Boolean = false,
 

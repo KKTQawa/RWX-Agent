@@ -18,47 +18,54 @@ public class FormationEngine extends Serializable {
 
     PointF b = new PointF();
 
-    public void a() {
+    /* JADX INFO: renamed from: a */
+    public void reset() {
         this.nextFormationId = 1;
     }
 
     @Override // com.corrodinggames.rts.gameFramework.Serializable
-    public void a(GameOutputStream gameOutputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void writeTo(GameOutputStream gameOutputStream) throws IOException {
         gameOutputStream.writeInt(0);
         gameOutputStream.writeInt(this.nextFormationId);
     }
 
-    public void a(GameInputStream gameInputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void readFromInputStream(GameInputStream gameInputStream) throws IOException {
         gameInputStream.readInt();
         this.nextFormationId = gameInputStream.readInt();
     }
 
-    public void a(float f) {
+    /* JADX INFO: renamed from: a */
+    public void update(float f) {
     }
 
-    public FormationGroup b() {
+    /* JADX INFO: renamed from: b */
+    public FormationGroup createFormationGroup() {
         FormationGroup formationGroup = new FormationGroup(this);
         formationGroup.formationId = this.nextFormationId;
         this.nextFormationId++;
         return formationGroup;
     }
 
-    public FormationGroup c() {
+    /* JADX INFO: renamed from: c */
+    public FormationGroup createTransientGroup() {
         FormationGroup formationGroup = new FormationGroup(this);
         formationGroup.formationId = -1;
         formationGroup.isActive = true;
         return formationGroup;
     }
 
-    public void a(FastArrayList fastArrayList, OrderableUnit orderableUnit, FastArrayList fastArrayList2, float f, int i) {
+    /* JADX INFO: renamed from: a */
+    public void assignFormationSlots(FastArrayList fastArrayList, OrderableUnit orderableUnit, FastArrayList fastArrayList2, float f, int i) {
         int i2 = 0;
         while (!fastArrayList2.isEmpty()) {
             OrderableUnit orderableUnit2 = null;
             float f2 = -1.0f;
             PointF pointF = null;
             int i3 = -1;
-            Object[] objArrA = fastArrayList2.a();
-            Object[] objArrA2 = fastArrayList.a();
+            Object[] objArrA = fastArrayList2.getElements();
+            Object[] objArrA2 = fastArrayList.getElements();
             int size = fastArrayList.size();
             for (int i4 = 0; i4 < size; i4++) {
                 OrderableUnit orderableUnit3 = (OrderableUnit) objArrA2[i4];
@@ -98,7 +105,8 @@ public class FormationEngine extends Serializable {
         }
     }
 
-    public void a(FastArrayList fastArrayList, OrderableUnit orderableUnit) {
+    /* JADX INFO: renamed from: a */
+    public void rebalanceFormationSlots(FastArrayList fastArrayList, OrderableUnit orderableUnit) {
         while (true) {
             OrderableUnit orderableUnit2 = null;
             Iterator it = fastArrayList.iterator();
@@ -143,7 +151,8 @@ public class FormationEngine extends Serializable {
         }
     }
 
-    public FastArrayList a(int i, float f, float f2) {
+    /* JADX INFO: renamed from: a */
+    public FastArrayList generateFormationOffsets(int i, float f, float f2) {
         int i2;
         int i3 = 1;
         int i4 = 0;

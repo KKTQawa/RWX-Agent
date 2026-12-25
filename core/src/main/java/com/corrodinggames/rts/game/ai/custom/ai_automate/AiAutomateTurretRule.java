@@ -110,7 +110,7 @@ final class TurretRule implements AiAutomateRule {
 
     static Kind kindOf(OrderableUnit turret) {
         String id = typeId(turret);
-        String display = turret.r().getUnitTypeDescriptionShort();
+        String display = turret.getUnitType().getUnitTypeDescriptionShort();
         String haystack = display == null ? id : id + " " + display.toLowerCase(Locale.ROOT);
         return kindOf(haystack, AiAutomateSupport.airOnlyTurret(turret),
                 AiAutomateSupport.turretTier(turret));
@@ -156,7 +156,7 @@ final class TurretRule implements AiAutomateRule {
     /** 是否可以合法攻击：可见、敌对、存活、在射程内且武器现在真的能打它。 */
     private static boolean validTarget(OrderableUnit turret, BaseUnit enemy, PlayerTeam team) {
         return enemy != null && !enemy.isDead && enemy.team != null && team.c(enemy.team)
-                && enemy.d(team) && !enemy.t()
+                && enemy.isVisibleToTeam(team) && !enemy.isUnselectable()
                 && turret.b(enemy, true)
                 && turret.isWithinEngagementRange(enemy)
                 && turret.canEngageTargetNow(enemy);
@@ -222,7 +222,7 @@ final class TurretRule implements AiAutomateRule {
     }
 
     static String typeId(BaseUnit unit) {
-        String id = unit.r().v();
+        String id = unit.getUnitType().getUnitTypeId();
         return id == null ? "" : id.toLowerCase(Locale.ROOT);
     }
 }

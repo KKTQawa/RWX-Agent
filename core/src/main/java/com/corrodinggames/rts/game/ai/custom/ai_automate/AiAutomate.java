@@ -472,10 +472,10 @@ public final class AiAutomate {
             }
             // 只把“当前视野内的敌对单位”当敌人；盟友与中立（树、岩石）只作为避让障碍。
             if (!team.c(unit.team)) {
-                if (unit.d(team)) visible.add(unit);
+                if (unit.isVisibleToTeam(team)) visible.add(unit);
                 continue;
             }
-            if (!unit.d(team) || unit.t()) continue;
+            if (!unit.isVisibleToTeam(team) || unit.isUnselectable()) continue;
             if (unit.team.teamId < 0) continue;
             enemies.add(unit);
             visible.add(unit);

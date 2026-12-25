@@ -8,8 +8,9 @@ import io.github.rwx.*
 import io.github.rwx.app.*
 import io.github.rwx.di.coreModule
 import io.github.rwx.di.desktopModule
+import io.github.rwx.ui.di.uiModule
 import io.github.rwx.i18n.LocaleSettings
-import io.github.rwx.render.frame.GameViewport
+import io.github.rwx.geometry.Viewport
 import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
 import java.util.concurrent.CountDownLatch
@@ -28,12 +29,12 @@ object HeadlessMain {
         // Keep the same PC protocol and simulation rules as GUI clients.
         GameEngine.isPCOrIOSVersion = true
         MusicManager.musicFactory = NullMusicFactory()
-        GlobalContext.startKoin { modules(coreModule, desktopModule, module { single { options } }) }
+        GlobalContext.startKoin { modules(coreModule, uiModule, desktopModule, module { single { options } }) }
         val koin = GlobalContext.get()
         koin.get<PlatformStorage>().createDirectories()
         LocaleSettings.initialize()
         val game = koin.get<HeadlessAppSession>()
-        val viewport = GameViewport(1280, 720)
+        val viewport = Viewport(1280, 720)
         val done = CountDownLatch(1)
         var cli: RwxCliTool? = null
         var app: AppSession? = null

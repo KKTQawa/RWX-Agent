@@ -5,11 +5,10 @@ import io.github.rwx.PlatformStorage
 import io.github.rwx.input.MultiTouchPointerState
 import io.github.rwx.platform.CoreGameView
 import io.github.rwx.render.RenderBackend
-import io.github.rwx.render.frame.GameFrame
-import io.github.rwx.render.frame.GameViewport
+import io.github.rwx.geometry.Viewport
 import io.github.rwx.session.GameSession
-import io.github.rwx.session.GameSessionRendererProfile
-import io.github.rwx.ui.BattleRoomUiBridge
+import io.github.rwx.session.BattleRoomRuntime
+import io.github.rwx.session.GameMenuController
 
 /**
  * Headless session for the app layer: [io.github.rwx.app.installApp] drives it through [pump],
@@ -26,7 +25,7 @@ class HeadlessAppSession(storage: PlatformStorage) : GameSession() {
         override fun isActive() = true
         override fun isContinuousRendering() = false
         override fun isRendering() = false
-        override fun getInGameMenuController(): io.github.rwx.ui.InGameMenuController =
+        override fun getInGameMenuController(): GameMenuController =
             this@HeadlessAppSession.inGameMenuController
         override fun onResume() = Unit
         override fun getSettings() = pointer
@@ -35,17 +34,11 @@ class HeadlessAppSession(storage: PlatformStorage) : GameSession() {
     }
     private var lastNanos = System.nanoTime()
 
-    init {
-        configureRendererProfile(GameSessionRendererProfile(
-            usesFrameCommandRendering = false, canStartNewSessionInPlace = true,
-            usesNativeSurfaceForResumeBackground = false))
-    }
-
-    override fun ensureStarted(viewport: GameViewport): GameEngine = synchronized(gameLock) {
+    override fun ensureStarted(viewport: Viewport): GameEngine = synchronized(gameLock) {
         activeEngineLocked() ?: ensureRendererEngine(viewport, graphics, view)
     }
 
-    override fun applyViewport(engine: GameEngine, viewport: GameViewport) {
+    override fun applyViewport(engine: GameEngine, viewport: Viewport) {
         lastViewport = viewport
         engine.updateWindowResolution(viewport.width, viewport.height)
     }
@@ -64,8 +57,8 @@ class HeadlessAppSession(storage: PlatformStorage) : GameSession() {
                     engine.gameLoop(seconds * 60f, (seconds * 1000).toInt())
                 } else {
                     // A lobby has no level. The normal frame loop deliberately refuses that state.
-                    engine.recurringGameThreadTasks.a()
-                    engine.pendingGameThreadTasks.b()
+                    engine.recurringGameThreadTasks.runTasks()
+                    engine.pendingGameThreadTasks.runAndClearTasks()
                     // a(delta) is the in-game lockstep scheduler. Calling it in the lobby
                     // consumes the one-shot client-ready packet before a level is loaded.
                     engine.networkEngine.b(seconds * 60f)
@@ -74,20 +67,20 @@ class HeadlessAppSession(storage: PlatformStorage) : GameSession() {
         }
     }
 
-    override fun updateFrame(viewport: GameViewport, deltaSeconds: Float,
-                             drainVisibleLayerBuffers: Boolean): GameFrame = synchronized(gameLock) {
+    override fun updateFrame(viewport: Viewport, deltaSeconds: Float,
+                             drainVisibleLayerBuffers: Boolean) = synchronized(gameLock) {
         val engine = ensureStarted(viewport)
         applyViewport(engine, viewport)
         loadPendingMap(engine)
-        GameFrame(viewport, emptyList()).also { lastFrame = it }
+        Unit
     }
 
     override fun loadPendingMapNow() = updateFrame(lastViewport, 0f)
 
-    override fun adoptStartedGameFromEngine(viewport: GameViewport): Boolean = synchronized(gameLock) {
+    override fun adoptStartedGameFromEngine(viewport: Viewport): Boolean = synchronized(gameLock) {
         val engine = activeEngineLocked() ?: return false
         if (!engine.networkEngine.gameHasBeenStarted) return false
-        if (!engine.hasLoadedLevel) BattleRoomUiBridge.setupGame()
+        if (!engine.hasLoadedLevel) BattleRoomRuntime.setupGame()
         val path = engine.currentMapPath ?: engine.networkEngine.selectedMapPath ?: return false
         updateLoadState { it.copy(runningMapPath = path, menuBackgroundActive = false,
             pendingMapPath = null, pendingRendererBattleRoomConfig = null) }

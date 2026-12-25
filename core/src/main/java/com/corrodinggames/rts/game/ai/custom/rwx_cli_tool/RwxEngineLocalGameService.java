@@ -540,7 +540,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     : resolveUnitSelectorIds(query.selector);
             sample(engine, controlled);
             List<RwxLocalGameTypes.UnitSnapshot> result = new ArrayList<>();
-            BaseUnit[] units = BaseUnit.bE.a();
+            BaseUnit[] units = BaseUnit.bE.getElements();
             for (int index = 0; index < BaseUnit.bE.size(); index++) {
                 BaseUnit unit = units[index];
                 if (!matchesVisibleOwner(unit, controlled, query.owner)) continue;
@@ -623,7 +623,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             UnitType actionUnitType = action.getUnitType();
             int queuedCount = queuedCount(unit, action, actionUnitType);
             // 与原版按钮一致：b() 表示当前可用，canAfford() 才把价格和锁定算进去。
-            boolean enabled = action.b(unit);
+            boolean enabled = action.isEnabled(unit);
             int cost = Math.max(0, action.getCostAmount());
             // 价格要真能付得起：canAfford() 之外再和当前可用资金对一遍，避免“显示可用、
             // 下单才报资金不足”。
@@ -653,7 +653,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     queuedCount,
                     needsPointTarget(action),
                     needsUnitTarget(action),
-                    actionUnitType == null ? null : actionUnitType.v(),
+                    actionUnitType == null ? null : actionUnitType.getUnitTypeId(),
                     Integer.toString(action.getCostAmount()),
                     reason
             ));
@@ -696,7 +696,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             Map<Long, List<RwxLocalGameTypes.ActionSnapshot>> actions = new LinkedHashMap<>();
             int factories = 0;
             int idleFactories = 0;
-            BaseUnit[] all = BaseUnit.bE.a();
+            BaseUnit[] all = BaseUnit.bE.getElements();
             for (int index = 0; index < BaseUnit.bE.size(); index++) {
                 BaseUnit unit = all[index];
                 if (unit == null || unit.isDead || !isObservable(unit, controlled)) continue;
@@ -727,7 +727,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         if (action.isNotAvailable(unit)) {
             return "requirement not met right now (already completed, prerequisite missing, or nothing stocked — e.g. no nuke built yet)";
         }
-        if (com.corrodinggames.rts.game.units.g.SpecialActionBlockEffect.a(unit, action.getActionId()) > 0) {
+        if (com.corrodinggames.rts.game.units.g.SpecialActionBlockEffect.getRemainingTime(unit, action.getActionId()) > 0) {
             return "temporarily blocked by an effect or cooldown";
         }
         return "insufficient resources (cost " + action.getCostAmount() + ")";
@@ -753,11 +753,11 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 float y = anchor.y - map.halfTileWorldSizeY;
                 int tileX = (int) Math.floor(x / map.tileWorldSizeX);
                 int tileY = (int) Math.floor(y / map.tileWorldSizeY);
-                BaseUnit occupant = BaseBuilding.b(tileX, tileY);
+                BaseUnit occupant = BaseBuilding.findBuildingAtTile(tileX, tileY);
                 pools.add(new RwxLocalGameTypes.ResourcePool(x, y, tileX, tileY,
                         occupant == null ? null : occupant.objectId,
                         occupant == null || occupant.team == null ? null : occupant.team.teamId,
-                        occupant == null ? null : occupant.r().v(),
+                        occupant == null ? null : occupant.getUnitType().getUnitTypeId(),
                         occupant == null || occupant.team == null
                                 ? null : relationLabel(side(controlled, occupant.team))));
             }
@@ -853,7 +853,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             int left, int top, int right, int bottom,
             String[][] entityCells, List<RwxLocalGameTypes.MapEntity> entities) {
         Map<Long, BaseUnit> winners = new HashMap<>();
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit == null || unit.isDead || unit.team == null) continue;
@@ -1136,7 +1136,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             // 否则 --type seaFactory 配一个不会造船的建造者时，这里会误报“可放置”。
             AbstractUnitAction buildAction = orderableBuilder.findActionForUnitType(type, false);
             boolean canBuild = buildAction != null && !buildAction.isNotAvailable(orderableBuilder)
-                    && buildAction.b(orderableBuilder);
+                    && buildAction.isEnabled(orderableBuilder);
             float[] snapped = snapBuildingPosition(type, x, y);
             BaseUnit prototype = BaseUnit.findTurretPosition(type);
             float oldX = prototype == null ? 0.0f : prototype.posX;
@@ -1156,9 +1156,9 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 String reason;
                 if (!canBuild) {
                     reason = buildAction == null
-                            ? "该建造者不能建造 " + type.v() + "（" + orderableBuilder.r().v()
+                            ? "该建造者不能建造 " + type.getUnitTypeId() + "（" + orderableBuilder.getUnitType().getUnitTypeId()
                             + " 的建造列表里没有它）"
-                            : "该建造者现在不能建造 " + type.v()
+                            : "该建造者现在不能建造 " + type.getUnitTypeId()
                             + "（科技/前置未满足，或正在升级）";
                 } else if (!placeable) {
                     reason = placementFailureReason(type, snapped, controlled);
@@ -1229,7 +1229,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             for (int index = 0; index < removeCount; index++) {
                 Projectile item = matching.get(index);
                 AbstractUnitAction action = factory.validateActionId(item.j);
-                if (action == null || !action.canPlayerCancel(factory, true) || !action.b(factory)) {
+                if (action == null || !action.canPlayerCancel(factory, true) || !action.isEnabled(factory)) {
                     throw new IllegalArgumentException("Queue item '" + item.j.getId()
                             + "' cannot be cancelled by the player or is currently unavailable");
                 }
@@ -1276,7 +1276,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             CustomAction launchAction = nuclear.action;
             TurretConfig turret = nuclear.turret;
             CustomProjectileTemplate projectile = nuclear.projectile;
-            int cooldownMillis = Math.max(0, SpecialActionBlockEffect.a(launcher, launchAction.getActionId()));
+            int cooldownMillis = Math.max(0, SpecialActionBlockEffect.getRemainingTime(launcher, launchAction.getActionId()));
             StringBuilder output = new StringBuilder("Nuclear launcher #").append(unitId)
                     .append(" (tick ").append(engine.currentTick).append(')')
                     .append("\nstockpile: ").append(launcher.ammo)
@@ -1284,13 +1284,13 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                             && ((FactoryQueueInterface) launcher).dx() != null
                             ? ((FactoryQueueInterface) launcher).dx().size() : 0)
                     .append("\nlaunchAction: ").append(launchAction.getActionIdString())
-                    .append("\nlaunchAvailable: ").append(launchAction.b(launcher)
+                    .append("\nlaunchAvailable: ").append(launchAction.isEnabled(launcher)
                             && launchAction.canAfford(launcher, false) && cooldownMillis == 0)
                     .append("\ncooldownSeconds: ")
                     .append(String.format(Locale.ROOT, "%.1f", cooldownMillis / 1000.0))
                     .append("\nrange: ").append((int) Math.max(0, turret.limitingMinRange))
                     .append("..").append((int) turret.effectiveRange).append(" world")
-                    .append("\nimpactRadius: ").append(projectile.i).append(" world");
+                    .append("\nimpactRadius: ").append(projectile.areaRadius).append(" world");
             if (x != null && y != null) {
                 requireMapPoint(engine, x, y);
                 float launchDistance = distance(launcher.posX, launcher.posY, x, y);
@@ -1300,18 +1300,18 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                                 && launchDistance <= turret.effectiveRange);
                 int self = 0, ally = 0, enemy = 0;
                 Map<String, Integer> visibleTypes = new LinkedHashMap<>();
-                BaseUnit[] units = BaseUnit.bE.a();
+                BaseUnit[] units = BaseUnit.bE.getElements();
                 for (int index = 0; index < BaseUnit.bE.size(); index++) {
                     BaseUnit unit = units[index];
                     if (unit == null || unit.isDead || !isObservable(unit, controlled)
-                            || distance(unit.posX, unit.posY, x, y) > projectile.i) continue;
+                            || distance(unit.posX, unit.posY, x, y) > projectile.areaRadius) continue;
                     String relation = relationOf(unit.team, controlled);
                     if ("self".equals(relation)) self++;
                     if ("ally".equals(relation)) ally++;
                     if ("enemy".equals(relation)) enemy++;
-                    mergeCount(visibleTypes, relation + " " + unit.r().v());
+                    mergeCount(visibleTypes, relation + " " + unit.getUnitType().getUnitTypeId());
                     output.append("\n  visible ").append(relation).append(' ')
-                            .append(unit.r().v()).append(" #").append(unit.objectId);
+                            .append(unit.getUnitType().getUnitTypeId()).append(" #").append(unit.objectId);
                 }
                 output.append("\nvisibleInRadius: self=").append(self)
                         .append(", ally=").append(ally).append(", enemy=").append(enemy)
@@ -1369,7 +1369,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             int projectileId = configured.projectileId;
             if (projectileId < 0 || projectileId >= launcher.unitConfig.projectileTemplatesById.length) continue;
             CustomProjectileTemplate template = launcher.unitConfig.projectileTemplatesById[projectileId];
-            if (template != null && template.p) {
+            if (template != null && template.nukeWeapon) {
                 return new NuclearAction(customAction, configured, template);
             }
         }
@@ -1390,7 +1390,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             AbstractUnitAction requested = unit.validateActionId(ActionId.intern(order.actionId));
             if (requested != nuclear.action) continue;
             nukeLaunches.addLast(new NukeLaunch(unit.objectId, order.x, order.y,
-                    engine.gameTimeMillis, engine.currentTick, nuclear.projectile.i,
+                    engine.gameTimeMillis, engine.currentTick, nuclear.projectile.areaRadius,
                     nuclear.action.getActionIdString()));
         }
         while (nukeLaunches.size() > MAX_NUKE_LAUNCHES
@@ -1448,7 +1448,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                         + order.targetUnitId);
             }
             requireFriendlyTarget(target, controlled, "assist");
-            if (!target.r().isBuildingUnit() || target.buildProgress >= 1.0f) {
+            if (!target.getUnitType().isBuildingUnit() || target.buildProgress >= 1.0f) {
                 throw new IllegalArgumentException("Target " + target.objectId
                         + " is not an unfinished building; the engine has no order that assists a completed factory's production queue");
             }
@@ -1458,7 +1458,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     throw new IllegalArgumentException("Unit " + builder.objectId
                             + " cannot assist construction of " + target.objectId);
                 }
-                if (!canReachBuildSite(builder, target.r(), target.posX, target.posY)) {
+                if (!canReachBuildSite(builder, target.getUnitType(), target.posX, target.posY)) {
                     throw new IllegalArgumentException("Unit " + builder.objectId
                             + " cannot reach construction site " + target.objectId);
                 }
@@ -1541,7 +1541,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             int antiGroundCount = 0;
             int antiSubmergedCount = 0;
             float nearest = Float.MAX_VALUE;
-            BaseUnit[] all = BaseUnit.bE.a();
+            BaseUnit[] all = BaseUnit.bE.getElements();
             for (int index = 0; index < BaseUnit.bE.size(); index++) {
                 BaseUnit unit = all[index];
                 if (!matchesVisibleOwner(unit, controlled, RwxLocalGameTypes.UnitOwner.ENEMY)) continue;
@@ -1551,7 +1551,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 // so an unarmed builder/factory would otherwise be tagged as an AA/AT threat.
                 ThreatProfile profile = threatProfile(unit);
                 boolean flying = unit.i();
-                boolean building = unit.r().isBuildingUnit();
+                boolean building = unit.getUnitType().isBuildingUnit();
                 enemyCount++;
                 if (flying) airCount++;
                 if (building) buildingCount++;
@@ -1561,7 +1561,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 if (profile.antiSubmerged()) antiSubmergedCount++;
                 if (distance < nearest) nearest = distance;
                 units.add(new RwxLocalGameTypes.ThreatUnit(
-                        unit.objectId, unit.r().v(), unit.r().getUnitTypeDescriptionShort(),
+                        unit.objectId, unit.getUnitType().getUnitTypeId(), unit.getUnitType().getUnitTypeDescriptionShort(),
                         unit.team == null ? -1 : unit.team.teamId, unit.posX, unit.posY, distance,
                         unit.currentHealth, unit.maxHealth, flying, building,
                         profile.antiAir(), profile.antiGround(), profile.antiSubmerged(), profile.range()));
@@ -1908,9 +1908,9 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         Map<String, Integer> counts = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
         for (OrderableUnit unit : units) {
-            String typeId = unit.r().v();
+            String typeId = unit.getUnitType().getUnitTypeId();
             counts.put(typeId, (counts.get(typeId) == null ? 0 : counts.get(typeId)) + 1);
-            names.put(typeId, unit.r().getUnitTypeDescriptionShort());
+            names.put(typeId, unit.getUnitType().getUnitTypeDescriptionShort());
         }
         List<RwxLocalGameTypes.GroupTypeCount> result = new ArrayList<>();
         for (Map.Entry<String, Integer> entry : counts.entrySet()) {
@@ -2046,12 +2046,12 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
     }
 
     private static boolean isObservable(BaseUnit unit, PlayerTeam controlled) {
-        return unit.team == controlled || unit.d(controlled);
+        return unit.team == controlled || unit.isVisibleToTeam(controlled);
     }
 
     private static Set<Integer> teamIdsWithUnits() {
         Set<Integer> ids = new HashSet<>();
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit != null && !unit.isDead && unit.team != null) {
@@ -2062,7 +2062,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
     }
 
     private static BaseUnit findLiveUnit(long unitId) {
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit != null && !unit.isDead && unit.objectId == unitId) return unit;
@@ -2153,7 +2153,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     if (!(entry instanceof Projectile)) continue;
                     Projectile item = (Projectile) entry;
                     String command = "produce";
-                    String typeId = item.unitType == null ? null : item.unitType.v();
+                    String typeId = item.unitType == null ? null : item.unitType.getUnitTypeId();
                     String typeName = item.unitType == null ? null : item.unitType.getUnitTypeDescriptionShort();
                     AbstractUnitAction queuedAction = item.j == null || orderable == null
                             ? null : orderable.validateActionId(item.j);
@@ -2191,7 +2191,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                         ? Float.valueOf(Math.min(1.0f, buildTarget.buildProgress)) : null;
                 waypointQueue.add(new RwxLocalGameTypes.QueueItem(
                         command.getCommandType() == null ? "unknown" : command.getCommandType().name(),
-                        buildType == null ? null : buildType.v(),
+                        buildType == null ? null : buildType.getUnitTypeId(),
                         buildType == null ? null : buildType.getUnitTypeDescriptionShort(),
                         command.getTargetX(),
                         command.getTargetY(),
@@ -2203,8 +2203,8 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         int tier = techTier(unit);
         RwxLocalGameTypes.UnitSnapshot result = new RwxLocalGameTypes.UnitSnapshot(
                 unit.objectId,
-                unit.r().v(),
-                unit.r().getUnitTypeDescriptionShort(),
+                unit.getUnitType().getUnitTypeId(),
+                unit.getUnitType().getUnitTypeDescriptionShort(),
                 team == null ? -1 : team.teamId,
                 relationOf(team, controlled),
                 unit.posX,
@@ -2229,7 +2229,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 waypointQueue,
                 GameEngine.getInstance().currentTick
         );
-        result.building = unit.r().isBuildingUnit();
+        result.building = unit.getUnitType().isBuildingUnit();
         result.shield = Math.max(0.0f, unit.shield);
         result.maxShield = Math.max(0.0f, unit.unitEnergyMax);
         if (unit instanceof TransportUnitInterface) {
@@ -2277,9 +2277,9 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                                 && action.getActionType() == ActionType.popupQueue);
                     if (produces) result.productionCapable = true;
                     boolean available = unit.buildProgress >= 1.0f && result.controllable
-                            && action.b(unit) && action.canAfford(unit, false)
+                            && action.isEnabled(unit) && action.canAfford(unit, false)
                             && !action.isNotAvailable(unit)
-                            && com.corrodinggames.rts.game.units.g.SpecialActionBlockEffect.a(unit, action.getActionId()) <= 0;
+                            && com.corrodinggames.rts.game.units.g.SpecialActionBlockEffect.getRemainingTime(unit, action.getActionId()) <= 0;
                     if (available && produces) result.canProduce = true;
                     if (available && upgrades && (!(unit instanceof FactoryQueueInterface)
                             || ((FactoryQueueInterface) unit).a(action.getActionId(), true) == 0)) result.canUpgrade = true;
@@ -2322,7 +2322,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
      */
     private static int techTier(BaseUnit unit) {
         try {
-            if (unit.r() instanceof CustomUnitConfig) return Math.max(1, unit.r().g());
+            if (unit.getUnitType() instanceof CustomUnitConfig) return Math.max(1, unit.getUnitType().getTechLevel());
             // Native factories report their tier through getUpgradeLevel() (1 -> 2), turrets
             // through getTechLevel() (GunTurretT2 -> 2).
             return Math.max(1, Math.max(unit.getTechLevel(), unit.getUpgradeLevel()));
@@ -2501,7 +2501,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     if (!canPlaceBuildingAt(buildType, buildX, buildY, controlled)) {
                         if (!order.autoPlace) {
                             throw new IllegalArgumentException(
-                                    "Cannot place " + buildType.v() + ": "
+                                    "Cannot place " + buildType.getUnitTypeId() + ": "
                                             + placementFailureReason(buildType, snapped, controlled)
                                             + "；可先用 " + RwxCliCommands.Command.MAP_PLACE.commandName()
                                             + " 查找最近的可放置点");
@@ -2512,7 +2512,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                                         snapped[0], snapped[1], null);
                         if (suggestions.isEmpty()) {
                             throw new IllegalArgumentException(
-                                    "Cannot place " + buildType.v() + " anywhere within " + radius
+                                    "Cannot place " + buildType.getUnitTypeId() + " anywhere within " + radius
                                             + " tiles of " + (int) buildX + "," + (int) buildY + ": "
                                             + placementFailureReason(buildType, snapped, controlled));
                         }
@@ -2529,8 +2529,8 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     command.setBuildTarget(snapped[0], snapped[1], buildType, buildCount);
                     // 资金校验放在 reserveActionCredits（与动作共用同一份预留），这样同一暂停批里
                     // 先升级、后建造时，建造看到的是“可用资金”而不是账面资金。
-                    long buildCost = (long) buildType.c() * buildCount;
-                    acceptedMessage = "accepted build of " + buildType.v()
+                    long buildCost = (long) buildType.getPriceCredits() * buildCount;
+                    acceptedMessage = "accepted build of " + buildType.getUnitTypeId()
                             + " at " + (int) snapped[0] + "," + (int) snapped[1]
                             + (buildCount > 1 ? " x" + buildCount : "")
                             + " (cost " + buildCost + ", available " + availableCredits(engine, controlled)
@@ -2685,7 +2685,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
      */
     private static String upgradeHint(PlayerTeam controlled, UnitType buildType) {
         if (buildType == null) return "";
-        for (BaseUnit unit : BaseUnit.bE.a()) {
+        for (BaseUnit unit : BaseUnit.bE.getElements()) {
             if (unit == null || unit.team != controlled || !(unit instanceof OrderableUnit)) continue;
             ArrayList<AbstractUnitAction> actions = unit.getAvailableActions();
             if (actions == null) continue;
@@ -2693,7 +2693,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 if (action == null || action.getActionDisplayType() != ActionDisplayType.upgrade) continue;
                 if (action.getUnitType() != buildType) continue;
                 String actionId = action.getActionId() == null ? null : action.getActionId().getId();
-                return "; it is an in-place upgrade of " + unit.r().v() + " " + unit.objectId
+                return "; it is an in-place upgrade of " + unit.getUnitType().getUnitTypeId() + " " + unit.objectId
                         + ": order-action --units " + unit.objectId + " --action " + actionId;
             }
         }
@@ -2906,7 +2906,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             AbstractUnitAction action = orderable.validateActionId(ActionId.intern(normalized));
             if (action == null) {
                 String upgrade = queuedUpgradeLabel(unit, orderable);
-                throw new IllegalArgumentException("Unit " + unitId + " (" + unit.r().v()
+                throw new IllegalArgumentException("Unit " + unitId + " (" + unit.getUnitType().getUnitTypeId()
                         + ") has no action '" + normalized + "' right now"
                         + (upgrade == null ? "" : "（正在升级：" + upgrade + "，升级完成后再建规则）")
                         + "; available now: " + availableActionIds(unit, 6));
@@ -3045,7 +3045,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     && engine.gameTimeMillis - rule.lastAttemptTimeMillis < KEEP_RETRY_MILLIS) {
                 continue;
             }
-            if (!action.b(unit)) {
+            if (!action.isEnabled(unit)) {
                 rule.state = "动作暂不可用（" + rule.queued + "/" + rule.count + "）";
                 continue;
             }
@@ -3213,7 +3213,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 if (!hasWeapon(unit)) {
                     if (explicitIds) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v()
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
                                         + ") has no weapon; attack mode would do nothing");
                     }
                     continue;
@@ -3390,7 +3390,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         } else {
             UnitType buildType = requireUnitType(order.unitTypeId);
             int buildCount = Math.max(1, Math.min(order.repeatCount, 20));
-            total = (long) buildType.c() * buildCount;
+            total = (long) buildType.getPriceCredits() * buildCount;
         }
         if (total == 0L) return 0L;
         long available = availableCredits(engine, controlled);
@@ -3424,7 +3424,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 for (OrderableUnit unit : selected) {
                     if (unit.getMovementType() == UnitMovementType.NONE) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v() + ") cannot move");
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId() + ") cannot move");
                     }
                 }
                 break;
@@ -3433,7 +3433,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 if (target.team == null || !controlled.c(target.team)) {
                     throw new IllegalArgumentException(
                             "Attack target must be an enemy unit: " + target.objectId
-                                    + " (" + target.r().v() + ")");
+                                    + " (" + target.getUnitType().getUnitTypeId() + ")");
                 }
                 break;
             }
@@ -3445,7 +3445,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 for (OrderableUnit unit : selected) {
                     if (unit.getMovementType() == UnitMovementType.NONE) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v() + ") cannot move");
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId() + ") cannot move");
                     }
                 }
                 break;
@@ -3457,7 +3457,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     }
                     if (unit.getMovementType() == UnitMovementType.NONE) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v() + ") cannot move");
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId() + ") cannot move");
                     }
                 }
                 break;
@@ -3474,7 +3474,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 for (OrderableUnit unit : selected) {
                     if (!unit.canRepairTarget(target)) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v()
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
                                         + ") cannot repair " + target.objectId);
                     }
                 }
@@ -3488,7 +3488,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 for (OrderableUnit unit : selected) {
                     if (!unit.canReclaimTarget(target)) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v()
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
                                         + ") cannot reclaim " + target.objectId);
                     }
                 }
@@ -3511,7 +3511,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 // accepted receipt and is then silently ignored by the native waypoint executor.
                 boolean canLoadInto = false;
                 for (OrderableUnit unit : selected) {
-                    if (target.d(unit, false)) {
+                    if (target.canLoadUnit(unit, false)) {
                         canLoadInto = true;
                         break;
                     }
@@ -3525,7 +3525,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 for (OrderableUnit unit : selected) {
                     if (!unit.canTransportUnits()) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v() + ") is not a transport");
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId() + ") is not a transport");
                     }
                 }
                 if (target != null && target.team != null && controlled.c(target.team)) {
@@ -3534,7 +3534,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 if (target == null) throw new IllegalArgumentException("--target is required");
                 boolean canLoadUp = false;
                 for (OrderableUnit unit : selected) {
-                    if (unit.d(target, false)) {
+                    if (unit.canLoadUnit(target, false)) {
                         canLoadUp = true;
                         break;
                     }
@@ -3554,14 +3554,14 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                     AbstractUnitAction buildAction = unit.findActionForUnitType(buildType, false);
                     if (buildAction == null) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v()
-                                        + ") cannot build " + buildType.v()
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
+                                        + ") cannot build " + buildType.getUnitTypeId()
                                         + upgradeHint(controlled, buildType));
                     }
-                    if (buildAction.isNotAvailable(unit) || !buildAction.b(unit)) {
+                    if (buildAction.isNotAvailable(unit) || !buildAction.isEnabled(unit)) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v()
-                                        + ") cannot build " + buildType.v()
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
+                                        + ") cannot build " + buildType.getUnitTypeId()
                                         + " right now (locked, missing tech or unavailable)");
                     }
                 }
@@ -3572,7 +3572,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                 for (OrderableUnit unit : selected) {
                     if (!hasActionType(unit, ActionType.setRally)) {
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v()
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
                                         + ") cannot set a rally point");
                     }
                 }
@@ -3588,7 +3588,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                         // busy, and the next tier's actions only appear when it finishes.
                         if (upgrade != null) {
                             throw new UpgradeInProgressException(
-                                    "Unit " + unit.objectId + " (" + unit.r().v()
+                                    "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
                                             + ") is still upgrading (" + upgrade + "), so action '"
                                             + actionIdText + "' does not exist yet. Wait for the"
                                             + " upgrade, or add --after-upgrade to hold this order"
@@ -3597,16 +3597,16 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                                             + availableActionIds(unit, 6) + ")");
                         }
                         throw new IllegalArgumentException(
-                                "Unit " + unit.objectId + " (" + unit.r().v() + ") has no action '"
+                                "Unit " + unit.objectId + " (" + unit.getUnitType().getUnitTypeId() + ") has no action '"
                                         + actionIdText + "'; available now: "
                                         + availableActionIds(unit, 6) + ". List them with "
                                         + RwxCliCommands.Command.ACTIONS.commandName()
                                         + " --unit " + unit.objectId);
                     }
-                    if (!action.b(unit)) {
+                    if (!action.isEnabled(unit)) {
                         throw new IllegalArgumentException(
                                 "Action '" + actionIdText + "' is not available on unit "
-                                        + unit.objectId + " (" + unit.r().v()
+                                        + unit.objectId + " (" + unit.getUnitType().getUnitTypeId()
                                         + ") right now (locked, missing tech or already active"
                                         + (upgrade == null ? "" : "; unit is upgrading: " + upgrade)
                                         + ")"
@@ -3632,7 +3632,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
                                         + RwxCliCommands.Command.ORDER_BUILD.commandName()
                                         + " --builder " + unit.objectId
                                         + " --type " + (action.getUnitType() == null
-                                        ? "<typeId>" : action.getUnitType().v())
+                                        ? "<typeId>" : action.getUnitType().getUnitTypeId())
                                         + " --x <x> --y <y> instead");
                     }
                     if (action.getActionType() == ActionType.setRally) {
@@ -3821,12 +3821,12 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         GameEngine engine = GameEngine.getInstance();
         PlayerTeam controlled = requireControlledTeam(engine);
         List<Long> ids = new ArrayList<>();
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit == null || unit.isDead || unit.team != controlled) continue;
             if (!(unit instanceof OrderableUnit) || unit.canNotBeGivenOrdersByPlayer()) continue;
-            if (unit.r().isBuildingUnit() && !includeBuildings) continue;
+            if (unit.getUnitType().isBuildingUnit() && !includeBuildings) continue;
             if (armyOnly && isBuilder(unit)) continue;
             ids.add(unit.objectId);
         }
@@ -3967,12 +3967,12 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
     /** Our controllable non-building units, in id order. */
     private List<Long> controllableIds(PlayerTeam controlled) {
         List<Long> ids = new ArrayList<>();
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit == null || unit.isDead || unit.team != controlled) continue;
             if (!(unit instanceof OrderableUnit) || unit.canNotBeGivenOrdersByPlayer()) continue;
-            if (unit.r().isBuildingUnit()) continue;
+            if (unit.getUnitType().isBuildingUnit()) continue;
             ids.add(unit.objectId);
         }
         Collections.sort(ids);
@@ -4017,8 +4017,8 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
     private static boolean matchesType(BaseUnit unit, String token) {
         String value = token == null ? "" : token.trim().toLowerCase(Locale.ROOT);
         if (value.isEmpty()) return false;
-        UnitType type = unit.r();
-        String typeId = type.v();
+        UnitType type = unit.getUnitType();
+        String typeId = type.getUnitTypeId();
         if (typeId != null && typeId.toLowerCase(Locale.ROOT).equals(value)) return true;
         String name = type.getUnitTypeDescriptionShort();
         if (name == null) return false;
@@ -4269,11 +4269,11 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
     private static String waterFootprintDetail(UnitType type, float[] snapped) {
         GameEngine engine = GameEngine.getInstance();
         BaseUnit prototype = BaseUnit.findTurretPosition(type);
-        if (engine == null || engine.tileMap == null || prototype == null || prototype.cd() == null) {
+        if (engine == null || engine.tileMap == null || prototype == null || prototype.getConstructionFootprint() == null) {
             return "";
         }
         TileMap map = engine.tileMap;
-        io.github.rwx.geometry.Rect footprint = prototype.cd();
+        io.github.rwx.geometry.Rect footprint = prototype.getConstructionFootprint();
         int anchorX = (int) (((snapped[0] - prototype.getTileOffsetX()) + 1.0f) * map.tileScaleX);
         int anchorY = (int) (((snapped[1] - prototype.getTileOffsetY()) + 1.0f) * map.tileScaleY);
         List<String> land = new ArrayList<>();
@@ -4335,8 +4335,8 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         int maxDX = 1;
         int minDY = -1;
         int maxDY = 1;
-        if (prototype != null && prototype.cc() != null) {
-            io.github.rwx.geometry.Rect footprint = prototype.cc();
+        if (prototype != null && prototype.getFootprint() != null) {
+            io.github.rwx.geometry.Rect footprint = prototype.getFootprint();
             if (footprint.c >= footprint.a && footprint.d >= footprint.b
                     && (footprint.c > footprint.a || footprint.d > footprint.b)) {
                 minDX = Math.max(-6, footprint.a - 1);
@@ -4375,7 +4375,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         float footprint = prototype == null ? 10.0f : Math.max(10.0f, prototype.radius);
         BaseUnit nearest = null;
         float nearestDistance = Float.MAX_VALUE;
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit == null || unit.isDead) continue;
@@ -4390,7 +4390,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
             }
         }
         if (nearest == null) return "";
-        return "；blockedBy: " + nearest.r().v() + " id=" + nearest.objectId
+        return "；blockedBy: " + nearest.getUnitType().getUnitTypeId() + " id=" + nearest.objectId
                 + " team=" + (nearest.team == null ? -1 : nearest.team.teamId)
                 + " at " + (int) nearest.posX + "," + (int) nearest.posY;
     }
@@ -4723,7 +4723,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
         List<BaseUnit> friends = new ArrayList<>(), enemies = new ArrayList<>();
         Set<Long> alive = new HashSet<>();
         List<OrderableUnit> stanceCandidates = new ArrayList<>();
-        BaseUnit[] units = BaseUnit.bE.a();
+        BaseUnit[] units = BaseUnit.bE.getElements();
         for (int index = 0; index < BaseUnit.bE.size(); index++) {
             BaseUnit unit = units[index];
             if (unit == null || unit.isDead || unit.team == null || unit.team.teamId < 0) continue;
@@ -4770,7 +4770,7 @@ public final class RwxEngineLocalGameService implements RwxLocalGameService {
     private OrderableUnit defaultStanceCandidate(GameEngine engine, BaseUnit unit, PlayerTeam controlled) {
         AttackMode mode = defaultAttackModes.get(controlled.teamId);
         if (mode == null) return null;
-        if (!(unit instanceof OrderableUnit) || unit.r().isBuildingUnit()) return null;
+        if (!(unit instanceof OrderableUnit) || unit.getUnitType().isBuildingUnit()) return null;
         OrderableUnit orderable = (OrderableUnit) unit;
         if (!hasWeapon(orderable) || orderable.attackMode == mode) return null;
         // During playback the recorded command already sets the stance.

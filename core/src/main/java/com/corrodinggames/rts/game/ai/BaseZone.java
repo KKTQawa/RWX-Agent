@@ -159,7 +159,8 @@ public class BaseZone extends AIStrategyNode {
     UnitPrice lastBuiltFactoryCustomUnit;
 
     @Override // com.corrodinggames.rts.game.ai.AIStrategyNode, com.corrodinggames.rts.gameFramework.Serializable
-    public void a(GameOutputStream gameOutputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void writeTo(GameOutputStream gameOutputStream) throws IOException {
         gameOutputStream.writeEnumOrdinal(this.stage);
         gameOutputStream.writeEnumOrdinal(this.zoneType);
         gameOutputStream.writeFloat(this.reclaimScore);
@@ -176,7 +177,7 @@ public class BaseZone extends AIStrategyNode {
         gameOutputStream.writeBoolean(this.hasResources);
         gameOutputStream.writeBoolean(this.hasLandAccess);
         gameOutputStream.writeInt(this.lastAttackedTimer);
-        super.a(gameOutputStream);
+        super.writeTo(gameOutputStream);
     }
 
     @Override // com.corrodinggames.rts.game.ai.AIStrategyNode
@@ -237,12 +238,12 @@ public class BaseZone extends AIStrategyNode {
         for (int i4 = i2 - i; i4 <= i2 + i; i4++) {
             for (int i5 = i3 - i; i5 <= i3 + i; i5++) {
                 if (gameEngine.tileMap.isInBounds(i4, i5) && (pathingOverrideTileAt = gameEngine.tileMap.getPathingOverrideTileAt(i4, i5)) != null && pathingOverrideTileAt.isResourcePool) {
-                    BaseUnit baseUnitB = BaseBuilding.b(i4, i5);
+                    BaseUnit baseUnitB = BaseBuilding.findBuildingAtTile(i4, i5);
                     boolean z = false;
                     if (baseUnitB == null) {
                         z = true;
                     }
-                    if (baseUnitB != null && (baseUnitB instanceof OrderableUnit) && !((OrderableUnit) baseUnitB).r().p()) {
+                    if (baseUnitB != null && (baseUnitB instanceof OrderableUnit) && !((OrderableUnit) baseUnitB).getUnitType().placeOnlyOnResourcePool()) {
                         z = true;
                     }
                     if (z) {
@@ -267,11 +268,11 @@ public class BaseZone extends AIStrategyNode {
     public void updateUnitsInZone() {
         this.unitTypesInZone.clear();
         this.unitsInZone.clear();
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
-            if (baseUnit.team == this.aiController && !baseUnit.isDead && !baseUnit.u() && countUnitsForStrategy(baseUnit)) {
+            if (baseUnit.team == this.aiController && !baseUnit.isDead && !baseUnit.isExcludedFromUnitLogic() && countUnitsForStrategy(baseUnit)) {
                 this.unitsInZone.add(baseUnit);
                 UnitType unitType = baseUnit.unitType;
                 if (!this.unitTypesInZone.contains(unitType)) {
@@ -291,20 +292,20 @@ public class BaseZone extends AIStrategyNode {
 
     /* JADX INFO: renamed from: b */
     public boolean canBuild(UnitType unitType) {
-        if ((GameEngine.getInstance().isDemo && !unitType.isAvailableInDemo()) || unitType.w()) {
+        if ((GameEngine.getInstance().isDemo && !unitType.isAvailableInDemo()) || unitType.isLocked()) {
             return false;
         }
-        Object[] objArrA = this.unitTypesInZone.a();
+        Object[] objArrA = this.unitTypesInZone.getElements();
         int size = this.unitTypesInZone.size();
         for (int i = 0; i < size; i++) {
             UnitType unitType2 = (UnitType) objArrA[i];
-            BaseUnit[] baseUnitArrA = this.unitsInZone.a();
+            BaseUnit[] baseUnitArrA = this.unitsInZone.getElements();
             int i2 = 0;
             int size2 = this.unitsInZone.size();
             while (true) {
                 if (i2 < size2) {
                     BaseUnit baseUnit = baseUnitArrA[i2];
-                    if (baseUnit.r() != unitType2 || !(baseUnit instanceof OrderableUnit)) {
+                    if (baseUnit.getUnitType() != unitType2 || !(baseUnit instanceof OrderableUnit)) {
                         i2++;
                     } else if (((OrderableUnit) baseUnit).canUseActionForUnitType(unitType, true)) {
                         return true;
@@ -366,7 +367,7 @@ public class BaseZone extends AIStrategyNode {
                                 iCountUnitsOfType, iAssignTaskToUnitTypeOnCommand, iCountEnemyUnitsInRange);
                         break rwxBuildingScore;
                     }
-                if (unitType2.p() && !z) {
+                if (unitType2.placeOnlyOnResourcePool() && !z) {
                     int i = iCountUnitsOfType;
                     if (findClosestResource() != null && Utility.getRandomIntInRange(0, 100) < 90) {
                         if (i == 0) {
@@ -494,7 +495,7 @@ public class BaseZone extends AIStrategyNode {
     public int countUnitsOfType(UnitType unitType) {
         int i = 0;
         UnitList unitList = this.unitsInZone;
-        BaseUnit[] baseUnitArrA = unitList.a();
+        BaseUnit[] baseUnitArrA = unitList.getElements();
         int size = unitList.size();
         for (int i2 = 0; i2 < size; i2++) {
             BaseUnit baseUnit = baseUnitArrA[i2];
@@ -509,7 +510,7 @@ public class BaseZone extends AIStrategyNode {
     public int countIdleCombatUnits() {
         int i = 0;
         UnitList unitList = this.unitsInZone;
-        BaseUnit[] baseUnitArrA = unitList.a();
+        BaseUnit[] baseUnitArrA = unitList.getElements();
         int size = unitList.size();
         for (int i2 = 0; i2 < size; i2++) {
             BaseUnit baseUnit = baseUnitArrA[i2];
@@ -536,7 +537,7 @@ public class BaseZone extends AIStrategyNode {
     /* JADX INFO: renamed from: g */
     public BaseUnit getClosestEnemyUnit() {
         float f = this.radius + 120.0f;
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
@@ -556,7 +557,7 @@ public class BaseZone extends AIStrategyNode {
     public int countEnemyUnitsInRange(float f) {
         int i = 0;
         float f2 = this.radius + f;
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i2 = 0; i2 < size; i2++) {
             BaseUnit baseUnit = baseUnitArrA[i2];
@@ -573,7 +574,7 @@ public class BaseZone extends AIStrategyNode {
         BaseUnit closestEnemyUnit = getClosestEnemyUnit();
         if (closestEnemyUnit != null) {
             Command commandNewCommandForTeam = gameEngine.commandController.newCommandForTeam(this.aiController);
-            BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+            BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
             int size = BaseUnit.bE.size();
             for (int i = 0; i < size; i++) {
                 BaseUnit baseUnit = baseUnitArrA[i];
@@ -662,16 +663,16 @@ public class BaseZone extends AIStrategyNode {
         float f = Float.MAX_VALUE;
         OrderableUnit orderableUnit = null;
         GameEngine gameEngine = GameEngine.getInstance();
-        if (unitType != null && ((gameEngine.isDemo && !unitType.isAvailableInDemo()) || unitType.w())) {
+        if (unitType != null && ((gameEngine.isDemo && !unitType.isAvailableInDemo()) || unitType.isLocked())) {
             return null;
         }
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
             if (baseUnit.team == this.aiController && countUnitsForStrategy(baseUnit) && baseUnit.transportContainer == null && baseUnit.canUnitAttack() && (baseUnit instanceof OrderableUnit) && this.aiController.isEligibleUnitForRandomSelection(baseUnit)) {
                 OrderableUnit orderableUnit2 = (OrderableUnit) baseUnit;
-                if (AIUnitActionUtils.isIdleOrReclaiming(orderableUnit2) && (!z || orderableUnit2.I())) {
+                if (AIUnitActionUtils.isIdleOrReclaiming(orderableUnit2) && (!z || orderableUnit2.isMovableUnit())) {
                     this.lastTimeBuilt++;
                     if (unitType == null || orderableUnit2.canUseActionForUnitType(unitType, true)) {
                         boolean z2 = false;
@@ -711,17 +712,17 @@ public class BaseZone extends AIStrategyNode {
             float var4 = Float.MAX_VALUE;
             OrderableUnit var5 = null;
             GameEngine var6 = GameEngine.getInstance();
-            BaseUnit[] var7 = this.unitsInZone.a();
+            BaseUnit[] var7 = this.unitsInZone.getElements();
             int var8 = 0;
 
             for (int var9 = this.unitsInZone.size(); var8 < var9; var8++) {
                 BaseUnit var10 = var7[var8];
                 if (var10.team == this.aiController && this.countUnitsForStrategy(var10) && var10.transportContainer == null) {
-                    UnitType var11 = var10.r();
-                    if (var11.n() && var10 instanceof OrderableUnit && this.aiController.isEligibleUnitForRandomSelection(var10)) {
+                    UnitType var11 = var10.getUnitType();
+                    if (var11.isHarvester() && var10 instanceof OrderableUnit && this.aiController.isEligibleUnitForRandomSelection(var10)) {
                         OrderableUnit var12 = (OrderableUnit) var10;
                         boolean var13 = AIUnitActionUtils.isIdle(var12);
-                        if (var13 && (!boolean3 || var12.I()) && (am == null || var12.h(am, true))) {
+                        if (var13 && (!boolean3 || var12.isMovableUnit()) && (am == null || var12.canReclaimResource(am, true))) {
                             boolean var14 = false;
                             if (var11 instanceof CustomUnitConfig) {
                                 CustomUnitConfig var15 = (CustomUnitConfig) var11;
@@ -771,7 +772,7 @@ public class BaseZone extends AIStrategyNode {
         this.lastBuiltCustomUnit = null;
         this.lastBuiltCustomUnit2 = null;
         GameEngine gameEngine = GameEngine.getInstance();
-        if (unitType.p()) {
+        if (unitType.placeOnlyOnResourcePool()) {
             pointFE = findClosestResource();
         } else {
             pointFE = findBuildLocation(unitType);
@@ -780,7 +781,7 @@ public class BaseZone extends AIStrategyNode {
             return false;
         }
         if (unitType == UnitTypeEnum.seaFactory) {
-            int iC = GameViewUtils.c(pointFE.x, pointFE.y, UnitMovementType.WATER);
+            int iC = GameViewUtils.getGroupSize(pointFE.x, pointFE.y, UnitMovementType.WATER);
             this.aiController.getClass();
             if (iC < 3000) {
                 return false;
@@ -793,10 +794,10 @@ public class BaseZone extends AIStrategyNode {
         } else {
             GameEngine.logColored("buildBuilding: could not find getBuildUnitAction for builder this shouldn't happen:" + unitType.getUnitTypeDescriptionShort());
         }
-        if (!abstractUnitActionFindActionForUnitType.b(orderableUnitA) || !abstractUnitActionFindActionForUnitType.canAfford((BaseUnit) orderableUnitA, false)) {
+        if (!abstractUnitActionFindActionForUnitType.isEnabled(orderableUnitA) || !abstractUnitActionFindActionForUnitType.canAfford((BaseUnit) orderableUnitA, false)) {
             if (!this.aiController.isPathPossibleBetweenPoints(abstractUnitActionFindActionForUnitType.getPrice(), orderableUnitA)) {
                 this.lastBuiltCustomUnit = abstractUnitActionFindActionForUnitType.getPrice();
-                this.lastBuiltCustomUnit2 = this.lastBuiltCustomUnit.i(orderableUnitA);
+                this.lastBuiltCustomUnit2 = this.lastBuiltCustomUnit.getMissingCost(orderableUnitA);
                 return true;
             }
             return true;
@@ -815,11 +816,11 @@ public class BaseZone extends AIStrategyNode {
 
     /* JADX INFO: renamed from: z */
     private boolean hasUnitWithHighPriorityAction() {
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
-            if (baseUnit.team == this.aiController && countUnitsForStrategy(baseUnit) && baseUnit.isAlive() && !baseUnit.u() && (baseUnit instanceof OrderableUnit) && ((OrderableUnit) baseUnit).hasHighPriorityAction()) {
+            if (baseUnit.team == this.aiController && countUnitsForStrategy(baseUnit) && baseUnit.isAlive() && !baseUnit.isExcludedFromUnitLogic() && (baseUnit instanceof OrderableUnit) && ((OrderableUnit) baseUnit).hasHighPriorityAction()) {
                 return true;
             }
         }
@@ -829,11 +830,11 @@ public class BaseZone extends AIStrategyNode {
     /* JADX INFO: renamed from: a */
     public boolean hasUnitWithAnimationTag(AnimationSet animationSet) {
         AnimationSet unitCombatAnimation;
-        BaseUnit[] baseUnitArrA = this.unitsInZone.a();
+        BaseUnit[] baseUnitArrA = this.unitsInZone.getElements();
         int size = this.unitsInZone.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
-            if (baseUnit.team == this.aiController && baseUnit.isAlive() && (unitCombatAnimation = baseUnit.getTags()) != null && AnimationTag.a(animationSet, unitCombatAnimation)) {
+            if (baseUnit.team == this.aiController && baseUnit.isAlive() && (unitCombatAnimation = baseUnit.getTags()) != null && AnimationTag.intersects(animationSet, unitCombatAnimation)) {
                 return true;
             }
         }
@@ -853,7 +854,7 @@ public class BaseZone extends AIStrategyNode {
      */
     /* JADX INFO: renamed from: a */
     private OrderableUnit findFactoryForUnitType(UnitType unitType, boolean z, boolean z2) {
-        BaseUnit[] baseUnitArrA = this.unitsInZone.a();
+        BaseUnit[] baseUnitArrA = this.unitsInZone.getElements();
         int size = this.unitsInZone.size();
         for (int i = 0; i < size; i++) {
             BaseUnit fireUnit = baseUnitArrA[i];
@@ -861,7 +862,7 @@ public class BaseZone extends AIStrategyNode {
                 OrderableUnit orderableUnit = (OrderableUnit) fireUnit;
                 FactoryQueueInterface factoryQueueInterface = (FactoryQueueInterface) fireUnit;
                 AbstractUnitAction unitAction = fireUnit.getUnitAction(unitType);
-                if (unitAction != null && ((factoryQueueInterface.dy() || !z) && !unitAction.isAiDisabled(fireUnit) && unitAction.b(orderableUnit) && unitAction.canAfford((BaseUnit) orderableUnit, false) && ((!(fireUnit instanceof CommandCenter) || unitType.m() || getNumberOfExtractors() <= 2 || this.isUnderAttack || !z) && (!z2 || orderableUnit.aD)))) {
+                if (unitAction != null && ((factoryQueueInterface.dy() || !z) && !unitAction.isAiDisabled(fireUnit) && unitAction.isEnabled(orderableUnit) && unitAction.canAfford((BaseUnit) orderableUnit, false) && ((!(fireUnit instanceof CommandCenter) || unitType.canUnitAttack() || getNumberOfExtractors() <= 2 || this.isUnderAttack || !z) && (!z2 || orderableUnit.aD)))) {
                     return orderableUnit;
                 }
             }
@@ -909,7 +910,7 @@ public class BaseZone extends AIStrategyNode {
             GameEngine.log("AI", "buildUnit: action is null!");
             return false;
         }
-        if (!abstractUnitActionE.b(orderableUnitA)) {
+        if (!abstractUnitActionE.isEnabled(orderableUnitA)) {
             GameEngine.log("AI", "buildUnit: isAvailable==false");
             return false;
         }
@@ -954,7 +955,7 @@ public class BaseZone extends AIStrategyNode {
         BaseZone baseZoneL = findNearestSupportZone();
         if (baseZoneL != null && baseZoneL.getNumberOfCombatUnits() > 1 && (orderableUnitX = baseZoneL.findIdleCombatUnit()) != null) {
             PointF pointFW = getRandomPointInside();
-            if (GameViewUtils.a(orderableUnitX, pointFW.x, pointFW.y)) {
+            if (GameViewUtils.isPositionBlockedForUnit(orderableUnitX, pointFW.x, pointFW.y)) {
                 boolean zIsPathPossibleForUnit = this.aiController.isPathPossibleForUnit(orderableUnitX, pointFW.x, pointFW.y);
                 // AI_S must be able to request its first transport too. The vanilla
                 // transporter-group guard otherwise suppresses every unreachable
@@ -1001,7 +1002,7 @@ public class BaseZone extends AIStrategyNode {
 
     /* JADX INFO: renamed from: A */
     private BaseUnit findRepairTarget() {
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit baseUnit = baseUnitArrA[i];
@@ -1038,15 +1039,15 @@ public class BaseZone extends AIStrategyNode {
                 int var3 = 0;
                 int var4 = 0;
                 boolean var5 = var2.whenUsingAsHarvester_includeOtherHarvesterCounts;
-                BaseUnit[] var6 = BaseUnit.bE.a();
+                BaseUnit[] var6 = BaseUnit.bE.getElements();
                 int var7 = 0;
 
                 for (int var8 = BaseUnit.bE.size(); var7 < var8; var7++) {
                     BaseUnit var9 = var6[var7];
                     if (var9.team == this.aiController && var9.transportContainer == null && var9 instanceof OrderableUnit && this.aiController.isEligibleUnitForRandomSelection(var9)) {
                         OrderableUnit var10 = (OrderableUnit) var9;
-                        UnitType var11 = var9.r();
-                        if (var5 ? var11.n() : var11 == var2 || var2.relatedUnits.contains(var11)) {
+                        UnitType var11 = var9.getUnitType();
+                        if (var5 ? var11.isHarvester() : var11 == var2 || var2.relatedUnits.contains(var11)) {
                             var4++;
                             if (this.countUnitsForStrategy(var9)) {
                                 var3++;
@@ -1082,11 +1083,11 @@ public class BaseZone extends AIStrategyNode {
         UnitCommand currentWaypoint;
         BaseUnit targetUnit;
         if (this.buildingsInZone.size() != 0 && this.lastBuiltCustomUnit2 != null) {
-            BaseUnit[] baseUnitArrA = this.unitsInZone.a();
+            BaseUnit[] baseUnitArrA = this.unitsInZone.getElements();
             int size = this.unitsInZone.size();
             for (int i = 0; i < size; i++) {
                 BaseUnit baseUnit = baseUnitArrA[i];
-                if (baseUnit.team == this.aiController && countUnitsForStrategy(baseUnit) && baseUnit.transportContainer == null && baseUnit.r().n() && (baseUnit instanceof OrderableUnit) && this.aiController.isEligibleUnitForRandomSelection(baseUnit) && Utility.randomFloatInRange(0.0f, 1.0f) <= 0.3d && (currentWaypoint = (orderableUnit = (OrderableUnit) baseUnit).getCurrentWaypoint()) != null && currentWaypoint.getCommandType() == UnitCommandType.reclaim && (targetUnit = currentWaypoint.getTargetUnit()) != null && targetUnit.getResourceRate() > 0.0f && !this.lastBuiltCustomUnit2.c(targetUnit.getBuildPrice())) {
+                if (baseUnit.team == this.aiController && countUnitsForStrategy(baseUnit) && baseUnit.transportContainer == null && baseUnit.getUnitType().isHarvester() && (baseUnit instanceof OrderableUnit) && this.aiController.isEligibleUnitForRandomSelection(baseUnit) && Utility.randomFloatInRange(0.0f, 1.0f) <= 0.3d && (currentWaypoint = (orderableUnit = (OrderableUnit) baseUnit).getCurrentWaypoint()) != null && currentWaypoint.getCommandType() == UnitCommandType.reclaim && (targetUnit = currentWaypoint.getTargetUnit()) != null && targetUnit.getResourceRate() > 0.0f && !this.lastBuiltCustomUnit2.overlapsCost(targetUnit.getBuildPrice())) {
                     issueReclaimCommand(orderableUnit, getRandomBuilding());
                     return;
                 }
@@ -1099,7 +1100,7 @@ public class BaseZone extends AIStrategyNode {
         BaseUnit baseUnit = null;
         for (int i = 0; i < 20; i++) {
             baseUnit = this.buildingsInZone.get(Utility.getRandomIntInRange(0, this.buildingsInZone.size() - 1));
-            if (baseUnit == null || this.lastBuiltCustomUnit2 == null || this.lastBuiltCustomUnit2.c(baseUnit.getBuildPrice())) {
+            if (baseUnit == null || this.lastBuiltCustomUnit2 == null || this.lastBuiltCustomUnit2.overlapsCost(baseUnit.getBuildPrice())) {
                 break;
             }
         }
@@ -1109,7 +1110,7 @@ public class BaseZone extends AIStrategyNode {
     /* JADX INFO: renamed from: a */
     public void issueReclaimCommand(OrderableUnit orderableUnit, BaseUnit baseUnit) {
         GameEngine gameEngine = GameEngine.getInstance();
-        if (orderableUnit.g(baseUnit, true)) {
+        if (orderableUnit.canReclaimUnit(baseUnit, true)) {
             Command commandNewCommandForTeam = gameEngine.commandController.newCommandForTeam(this.aiController);
             commandNewCommandForTeam.addUnitToCommand(orderableUnit);
             commandNewCommandForTeam.setReclaimTarget(baseUnit);
@@ -1123,7 +1124,7 @@ public class BaseZone extends AIStrategyNode {
         if (baseUnitM112A != null) {
             this.tempPoint2.a(baseUnitM112A.posX, baseUnitM112A.posY);
             OrderableUnit orderableUnitA = findBuilderForUnitType((UnitType) null, this.tempPoint2, true);
-            if (orderableUnitA != null && orderableUnitA.canRepairTarget(baseUnitM112A) && baseUnitM112A.e(orderableUnitA) < 2) {
+            if (orderableUnitA != null && orderableUnitA.canRepairTarget(baseUnitM112A) && baseUnitM112A.countRepairers(orderableUnitA) < 2) {
                 Command commandNewCommandForTeam = gameEngine.commandController.newCommandForTeam(this.aiController);
                 commandNewCommandForTeam.addUnitToCommand(orderableUnitA);
                 commandNewCommandForTeam.setRepairTarget(baseUnitM112A);
@@ -1287,24 +1288,24 @@ public class BaseZone extends AIStrategyNode {
                 this.buildingsInZone.add(baseUnit);
             }
         }
-        BaseUnit[] baseUnitArrA = BaseUnit.bE.a();
+        BaseUnit[] baseUnitArrA = BaseUnit.bE.getElements();
         int size = BaseUnit.bE.size();
         for (int i = 0; i < size; i++) {
             BaseUnit fireUnit = baseUnitArrA[i];
             if (fireUnit.team == this.aiController && (fireUnit instanceof OrderableUnit)) {
                 OrderableUnit orderableUnit = (OrderableUnit) fireUnit;
-                if (belongsToZoneUnit(orderableUnit, false) && fireUnit.isAlive() && this.aiController.isEligibleUnitForRandomSelection(fireUnit) && !fireUnit.u()) {
-                    UnitType unitTypeR = fireUnit.r();
+                if (belongsToZoneUnit(orderableUnit, false) && fireUnit.isAlive() && this.aiController.isEligibleUnitForRandomSelection(fireUnit) && !fireUnit.isExcludedFromUnitLogic()) {
+                    UnitType unitTypeR = fireUnit.getUnitType();
                     if (unitTypeR.isBuildingUnit()) {
                         this.numberOfExtractors++;
                     }
-                    if (unitTypeR.m()) {
+                    if (unitTypeR.canUnitAttack()) {
                         this.numberOfFactories++;
                         if (AIUnitActionUtils.isIdleOrReclaiming(orderableUnit)) {
                             this.numberOfCombatUnits++;
                         }
                     }
-                    if (unitTypeR.n()) {
+                    if (unitTypeR.isHarvester()) {
                         this.numberOfIdleCombatUnits++;
                     }
                     if (fireUnit instanceof FactoryQueueInterface) {
@@ -1561,13 +1562,13 @@ public class BaseZone extends AIStrategyNode {
 
     /* JADX INFO: renamed from: a */
     public void recordBuiltFactoryUnit(OrderableUnit orderableUnit, UnitPrice unitPrice, boolean z) {
-        this.lastBuiltFactoryType = orderableUnit.r();
+        this.lastBuiltFactoryType = orderableUnit.getUnitType();
         if (z) {
             this.lastBuiltFactoryCustomUnit = null;
             this.lastBuiltCustomUnit2 = null;
         } else {
             this.lastBuiltFactoryCustomUnit = unitPrice;
-            this.lastBuiltCustomUnit2 = unitPrice.i(orderableUnit);
+            this.lastBuiltCustomUnit2 = unitPrice.getMissingCost(orderableUnit);
         }
     }
 }

@@ -21,7 +21,7 @@ class AiAutomateTest {
         var visible = true
         var movement = UnitMovementType.LAND
         override fun getMovementType() = movement
-        override fun d(team: com.corrodinggames.rts.game.PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: com.corrodinggames.rts.game.PlayerTeam?) = visible
         override fun d(target: BaseUnit?) = visible
         override fun a(i: Int, target: BaseUnit?, ignoreRange: Boolean, extra: Boolean) = true
     }

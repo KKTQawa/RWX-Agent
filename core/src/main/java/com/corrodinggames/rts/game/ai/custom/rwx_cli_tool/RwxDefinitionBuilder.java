@@ -75,7 +75,7 @@ public final class RwxDefinitionBuilder {
 
         Integer vision = null;
         if (prototype instanceof OrderableUnit) {
-            int sight = ((OrderableUnit) prototype).s();
+            int sight = ((OrderableUnit) prototype).getFogOfWarSightRange();
             if (sight > 0) vision = sight;
         }
 
@@ -180,10 +180,10 @@ public final class RwxDefinitionBuilder {
                             config.projectileTemplatesById[turret.projectileId];
                     if (template == null) continue;
                     // 主伤害可能写在 areaDamage 上（如自行火炮 directDamage=1、areaDamage=80）。
-                    float value = Math.max(template.b, template.c);
+                    float value = Math.max(template.directDamage, template.areaDamage);
                     if (value <= best) continue;
                     best = value;
-                    bestKind = template.c > template.b ? "area" : "direct";
+                    bestKind = template.areaDamage > template.directDamage ? "area" : "direct";
                 }
                 if (best > 0.0f) {
                     damage = best;
@@ -436,7 +436,7 @@ public final class RwxDefinitionBuilder {
     private static String placement(UnitType type, RwxUnitQueryCatalog.UnitStats stats) {
         if (!stats.building) return null;
         List<String> parts = new ArrayList<>();
-        if (type.p()) parts.add("resource pool only");
+        if (type.placeOnlyOnResourcePool()) parts.add("resource pool only");
         if (stats.footprint != null) parts.add(stats.footprint + " footprint");
         return parts.isEmpty() ? null : String.join(", ", parts);
     }

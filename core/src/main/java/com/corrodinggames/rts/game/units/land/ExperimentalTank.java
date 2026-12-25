@@ -30,11 +30,13 @@ public class ExperimentalTank extends LandUnit {
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit
     /* JADX INFO: renamed from: b, reason: merged with bridge method [inline-methods] */
-    public UnitTypeEnum r() {
+    /* JADX INFO: renamed from: r */
+    public UnitTypeEnum getUnitType() {
         return UnitTypeEnum.experimentalTank;
     }
 
-    public static void f() {
+    /* JADX INFO: renamed from: f */
+    public static void initTextures() {
         GameEngine gameEngine = GameEngine.getInstance();
         Texture textureA = gameEngine.renderGraphicsEngine.a(R.drawable.experimental_tank);
         d = PlayerTeam.getTeamColorTextures(textureA);
@@ -85,7 +87,7 @@ public class ExperimentalTank extends LandUnit {
     public ExperimentalTank(boolean z) {
         super(z);
         this.g = new Rect();
-        a(d[7], 2);
+        setSizeFromTextureFrames(d[7], 2);
         this.radius = 37.0f;
         this.displayRadius = this.radius + 1.0f;
         this.maxHealth = 6000.0f;
@@ -98,7 +100,7 @@ public class ExperimentalTank extends LandUnit {
         GameEngine.getInstance();
         a(UnitSize.largeUnit);
         this.baseTexture = a;
-        S(0);
+        setDrawLayer(0);
         this.isAlive = false;
         return true;
     }
@@ -110,9 +112,9 @@ public class ExperimentalTank extends LandUnit {
         super.update(f);
         if (!this.isDead) {
             if (this.spawnExitLockTimer != 0.0f) {
-                S(2);
+                setDrawLayer(2);
             } else {
-                S(4);
+                setDrawLayer(4);
             }
         }
         if (this.isMoving) {
@@ -291,7 +293,7 @@ public class ExperimentalTank extends LandUnit {
         if (!super.c(f)) {
             return false;
         }
-        GameViewUtils.a((OrderableUnit) this);
+        GameViewUtils.drawUnitEffects((OrderableUnit) this);
         return true;
     }
 
@@ -346,7 +348,7 @@ public class ExperimentalTank extends LandUnit {
     @Override // com.corrodinggames.rts.game.units.BaseUnit, com.corrodinggames.rts.gameFramework.GameObject
     public void e(float f) {
         super.e(f);
-        GameViewUtils.a(this, m());
+        GameViewUtils.drawCircle(this, m());
     }
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit

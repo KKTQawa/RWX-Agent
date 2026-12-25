@@ -15,68 +15,93 @@ public interface UnitType {
     boolean isAvailableInDemo();
 
     /** True while the room rules block this unit (e.g. nuke units with noNukes set). */
-    boolean w();
+    /* JADX INFO: renamed from: w */
+    boolean isLocked();
 
-    BaseUnit a();
+    /* JADX INFO: renamed from: a */
+    BaseUnit createUnitInstance();
 
-    SelectUnitTypeAction d();
+    /* JADX INFO: renamed from: d */
+    SelectUnitTypeAction getSelectUnitTypeAction();
 
     /** Build price, as a plain credit number. */
-    int c();
+    /* JADX INFO: renamed from: c */
+    int getPriceCredits();
 
-    int b(int i);
+    /* JADX INFO: renamed from: b */
+    int getPriceCreditsForLevel(int i);
 
-    UnitPrice u();
+    /* JADX INFO: renamed from: u */
+    UnitPrice getPrice();
 
-    UnitPrice d(int i);
+    /* JADX INFO: renamed from: d */
+    UnitPrice getPriceForLevel(int i);
 
-    UnitPrice B();
+    /* JADX INFO: renamed from: B */
+    UnitPrice getStreamingCost();
 
-    Texture z();
+    /* JADX INFO: renamed from: z */
+    Texture getBuildIconTexture();
 
-    boolean y();
+    /* JADX INFO: renamed from: y */
+    boolean hasCreditResourceCost();
 
-    float D();
+    /* JADX INFO: renamed from: D */
+    float getBuildSpeed();
 
-    int g();
+    /* JADX INFO: renamed from: g */
+    int getTechLevel();
 
     boolean isBuildingUnit();
 
     /** True for builders; [ai]useAsBuilder / [core]isBuilder on custom units. */
-    boolean l();
+    /* JADX INFO: renamed from: l */
+    boolean canMove();
 
     /** True when the unit is left out of the unit cap; custom key ignoreInUnitCapCalculation. */
-    boolean k();
+    /* JADX INFO: renamed from: k */
+    boolean isIgnoredInUnitCount();
 
     /** True when the AI may use this unit to build; [ai]useAsBuilder. */
-    boolean m();
+    /* JADX INFO: renamed from: m */
+    boolean canUnitAttack();
 
     /** True when the AI may use this unit to harvest; [ai]useAsHarvester. */
-    boolean n();
+    /* JADX INFO: renamed from: n */
+    boolean isHarvester();
 
     /** Movement type of the unit (LAND / WATER / AIR / HOVER ...). */
-    UnitMovementType o();
+    /* JADX INFO: renamed from: o */
+    UnitMovementType getMovementType();
 
     /** True when the unit may only be placed on a resource pool; [ai]placeOnlyOnResPool. */
-    boolean p();
+    /* JADX INFO: renamed from: p */
+    boolean placeOnlyOnResourcePool();
 
-    PlacementRules q();
+    /* JADX INFO: renamed from: q */
+    PlacementRules getPlacementRules();
 
     /* JADX INFO: renamed from: e */
     String getUnitName();
 
-    String f();
+    /* JADX INFO: renamed from: f */
+    String getUnitDescription();
 
     /* JADX INFO: renamed from: i */
     String getUnitTypeDescriptionShort();
 
-    void h();
+    /* JADX INFO: renamed from: h */
+    void rebuildActionLists();
 
-    ArrayList<AbstractUnitAction> a(int i);
+    /* JADX INFO: renamed from: a */
+    ArrayList<AbstractUnitAction> getActionsForLevel(int i);
 
-    String v();
+    /* JADX INFO: renamed from: v */
+    String getUnitTypeId();
 
-    AnimationSet x();
+    /* JADX INFO: renamed from: x */
+    AnimationSet getAnimationSet();
 
-    int a(BaseUnit baseUnit);
+    /* JADX INFO: renamed from: a */
+    int getExtraBuildRange(BaseUnit baseUnit);
 }

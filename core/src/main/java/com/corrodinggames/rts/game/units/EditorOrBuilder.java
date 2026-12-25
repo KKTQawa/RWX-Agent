@@ -19,8 +19,7 @@ import com.corrodinggames.rts.gameFramework.Utility;
 import com.corrodinggames.rts.gameFramework.audio.SoundEngine;
 import com.corrodinggames.rts.gameFramework.graphics.Texture;
 import com.corrodinggames.rts.gameFramework.local.Locale;
-import com.corrodinggames.rts.gameFramework.mission.AreaControlMode;
-import com.corrodinggames.rts.gameFramework.mission.MapPortalMode;
+import io.github.rwx.mod.impl.EditorHooks;
 import com.corrodinggames.rts.gameFramework.mod.ModInfo;
 import com.corrodinggames.rts.gameFramework.network.GameInputStream;
 import com.corrodinggames.rts.gameFramework.network.GameOutputStream;
@@ -33,17 +32,11 @@ import com.corrodinggames.rts.gameFramework.ui.widgets.UIEventHandler;
 import com.corrodinggames.rts.gameFramework.utility.SlickToAndroidKeycodes;
 import io.github.rwx.geometry.PointF;
 import io.github.rwx.render.canvas.Paint;
-import io.github.rwx.ui.CoreUiEventQueue;
-import io.github.rwx.ui.FormDialogInfoRowPressHandler;
-import io.github.rwx.ui.FormDialogInfoRowRequest;
-import io.github.rwx.ui.FormDialogSubmitHandler;
-import io.github.rwx.ui.MapPathSelectedHandler;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
-import java.util.Map;
 
 /* JADX INFO: renamed from: com.corrodinggames.rts.game.units.h */
 /* JADX INFO: loaded from: game-lib.jar:com/corrodinggames/rts/game/units/h.class */
@@ -79,9 +72,6 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
     String H;
     boolean I;
     String J;
-    private static final float DEFAULT_CIRCLE_ZONE_SIZE = 320.0f;
-    private static final float DEFAULT_RECT_ZONE_WIDTH = 420.0f;
-    private static final float DEFAULT_RECT_ZONE_HEIGHT = 260.0f;
 
     /* JADX INFO: renamed from: h */
     static AbstractUnitAction reloadUnitsAction = new AbstractUnitAction("reloadUnits") { // from class: com.corrodinggames.rts.game.units.h.1
@@ -562,7 +552,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String d() {
+        /* JADX INFO: renamed from: d */
+        public String getSelectionDisplayText() {
             String str = "Freeze AI";
             GameEngine.getInstance();
             EditorOrBuilder editorOrBuilderL = EditorOrBuilder.L();
@@ -600,7 +591,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String d() {
+        /* JADX INFO: renamed from: d */
+        public String getSelectionDisplayText() {
             String str = "Ally";
             EditorOrBuilder editorOrBuilderL = EditorOrBuilder.L();
             if (editorOrBuilderL != null) {
@@ -631,7 +623,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String d() {
+        /* JADX INFO: renamed from: d */
+        public String getSelectionDisplayText() {
             String str;
             if (!GameEngine.getInstance().replayEngine.k()) {
                 str = "Start Recording";
@@ -718,7 +711,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String d() {
+        /* JADX INFO: renamed from: d */
+        public String getSelectionDisplayText() {
             String str;
             if (!GameEngine.getInstance().replayEngine.j()) {
                 str = "Start Playback";
@@ -737,7 +731,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean b(BaseUnit baseUnit) {
+        /* JADX INFO: renamed from: b */
+        public boolean isEnabled(BaseUnit baseUnit) {
             EditorOrBuilder editorOrBuilderL = EditorOrBuilder.L();
             return (editorOrBuilderL == null || editorOrBuilderL.lastSavedReplayPath == null) ? false : true;
         }
@@ -862,7 +857,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String d() {
+        /* JADX INFO: renamed from: d */
+        public String getSelectionDisplayText() {
             String str = "Freeze AI";
             EditorOrBuilder editorOrBuilderL = EditorOrBuilder.L();
             if (editorOrBuilderL != null && editorOrBuilderL.freezeAllAIs) {
@@ -1106,7 +1102,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean b(BaseUnit baseUnit) {
+        /* JADX INFO: renamed from: b */
+        public boolean isEnabled(BaseUnit baseUnit) {
             return GameEngine.getInstance().isDebugTempMode;
         }
     };
@@ -1125,472 +1122,9 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         }
 
         @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean b(BaseUnit baseUnit) {
+        /* JADX INFO: renamed from: b */
+        public boolean isEnabled(BaseUnit baseUnit) {
             return GameEngine.getInstance().isDebugTempMode;
-        }
-    };
-    static AbstractUnitAction addCircleZoneAction = new AbstractUnitAction("rwxAddCircleZone") {
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDescription() {
-            return "Drag on the map to add a circular area control zone";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDisplayName() {
-            return "Add Circle Zone";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction addRectangleZoneAction = new AbstractUnitAction("rwxAddRectZone") {
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDescription() {
-            return "Drag on the map to add a rectangular area control zone";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDisplayName() {
-            return "Add Rect Zone";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction editZoneAction = new AbstractUnitAction("rwxEditZone") {
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDescription() {
-            return "Edit the area control zone at the selected point";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDisplayName() {
-            return "Edit Zone";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction deleteZoneAction = new AbstractUnitAction("rwxDeleteZone") {
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDescription() {
-            return "Delete the area control zone at the selected point";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDisplayName() {
-            return "Delete Zone";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction addRectangleMapPortalAction = new AbstractUnitAction("rwxAddRectMapPortal") {
-        @Override
-        public String getDescription() {
-            return "Drag on the map to add a rectangular map portal";
-        }
-
-        @Override
-        public String getDisplayName() {
-            return "Add Rect Map Portal";
-        }
-
-        @Override
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction addCircleMapPortalAction = new AbstractUnitAction("rwxAddCircleMapPortal") {
-        @Override
-        public String getDescription() {
-            return "Drag on the map to add a circular map portal";
-        }
-
-        @Override
-        public String getDisplayName() {
-            return "Add Circle Map Portal";
-        }
-
-        @Override
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction editMapPortalAction = new AbstractUnitAction("rwxEditMapPortal") {
-        @Override
-        public String getDescription() {
-            return "Edit the map portal at the selected point";
-        }
-
-        @Override
-        public String getDisplayName() {
-            return "Edit Map Portal";
-        }
-
-        @Override
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction deleteMapPortalAction = new AbstractUnitAction("rwxDeleteMapPortal") {
-        @Override
-        public String getDescription() {
-            return "Delete the map portal at the selected point";
-        }
-
-        @Override
-        public String getDisplayName() {
-            return "Delete Map Portal";
-        }
-
-        @Override
-        public boolean shouldShowDisplayText() {
-            return false;
-        }
-
-        @Override
-        public int getCostAmount() {
-            return 0;
-        }
-
-        @Override
-        public int getActiveCount(BaseUnit baseUnit, boolean z2) {
-            return -1;
-        }
-
-        @Override
-        public UnitTypeEnum getUnitType() {
-            return null;
-        }
-
-        @Override
-        public ActionType getActionType() {
-            return ActionType.targetGround;
-        }
-
-        @Override
-        public ActionDisplayType getActionDisplayType() {
-            return ActionDisplayType.action;
-        }
-
-        @Override
-        public boolean isHighPriority() {
-            return false;
-        }
-
-        @Override
-        public boolean canAfford(BaseUnit baseUnit, boolean z2) {
-            return EditorOrBuilder.isAreaEditorAvailable();
-        }
-
-        @Override
-        public boolean alwaysShowsTooltip() {
-            return true;
-        }
-    };
-    static AbstractUnitAction saveAreaMapAction = new NoneAction("rwxSaveAreaMap") {
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDescription() {
-            return "Export this sandbox map with all editor features";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public String getDisplayName() {
-            return "Save Map";
-        }
-
-        @Override // com.corrodinggames.rts.game.units.actions.AbstractUnitAction
-        public boolean b(BaseUnit baseUnit) {
-            return EditorOrBuilder.isAreaEditorAvailable();
         }
     };
     static ActionFilter K = new ActionFilter() { // from class: com.corrodinggames.rts.game.units.h.16
@@ -1598,6 +1132,9 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         public boolean isAvailable(AbstractUnitAction abstractUnitAction, BaseUnit baseUnit) {
             if (abstractUnitAction instanceof FilteredUnitAction) {
                 abstractUnitAction = ((FilteredUnitAction) abstractUnitAction).q_();
+            }
+            if (EditorHooks.isManagedAction(abstractUnitAction) && !EditorHooks.isAction(abstractUnitAction)) {
+                return false;
             }
             EditorOrBuilder editorOrBuilderL = EditorOrBuilder.L();
             if (editorOrBuilderL == null) {
@@ -1619,22 +1156,23 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
             if (editorTab == EditorTab.search && abstractUnitAction == EditorOrBuilder.y) {
                 return true;
             }
-            if (abstractUnitAction == EditorOrBuilder.B && !EditorOrBuilder.B.b(baseUnit)) {
+            if (abstractUnitAction == EditorOrBuilder.B && !EditorOrBuilder.B.isEnabled(baseUnit)) {
                 return false;
             }
-            if (abstractUnitAction == EditorOrBuilder.C && !EditorOrBuilder.C.b(baseUnit)) {
+            if (abstractUnitAction == EditorOrBuilder.C && !EditorOrBuilder.C.isEnabled(baseUnit)) {
                 return false;
             }
-            if (EditorOrBuilder.isAreaEditorAction(abstractUnitAction) && !EditorOrBuilder.isAreaEditorAvailable()) {
+            if (EditorOrBuilder.isEditorAction(abstractUnitAction) && !EditorOrBuilder.isEditorAvailable()) {
                 return false;
             }
-            return editorTab.a(abstractUnitAction.getUnitType());
+            return editorTab.matches(abstractUnitAction.getUnitType());
         }
     };
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit
     /* JADX INFO: renamed from: f, reason: merged with bridge method [inline-methods] */
-    public UnitTypeEnum r() {
+    /* JADX INFO: renamed from: r */
+    public UnitTypeEnum getUnitType() {
         return UnitTypeEnum.editorOrBuilder;
     }
 
@@ -1656,14 +1194,16 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
     }
 
     @Override // com.corrodinggames.rts.game.units.land.LandUnit, com.corrodinggames.rts.game.units.BaseUnit
-    public Texture v() {
+    /* JADX INFO: renamed from: v */
+    public Texture getUnitIconTexture() {
         if (this.team.teamId == -1) {
             return null;
         }
         return landUnitIconTextures[this.team.getTeamColorIndex()];
     }
 
-    public static void K() {
+    /* JADX INFO: renamed from: K */
+    public static void initSearchIconTexture() {
         editorSelectionTexture2 = GameEngine.getInstance().renderGraphicsEngine.a(R.drawable.icon_search);
     }
 
@@ -1709,8 +1249,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         this.F = EditorUnitTypeFilter.land;
         this.G = EditorTab.all;
         this.I = true;
-        T(20);
-        U(20);
+        setWidth(20);
+        setHeight(20);
         this.radius = 10.0f;
         this.posX = -1000.0f;
         this.posY = -1000.0f;
@@ -1767,7 +1307,7 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         GameEngine gameEngine = GameEngine.getInstance();
         gameEngine.effectManager.createSmallExplosion(this.posX, this.posY, this.posZ);
         this.baseTexture = BuilderUnit.builderTexture_dead;
-        S(0);
+        setDrawLayer(0);
         this.isAlive = false;
         gameEngine.soundEngine.playSound(SoundEngine.unitExplodeSound, 0.8f, this.posX, this.posY);
         bq();
@@ -1841,7 +1381,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
     }
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit
-    public int y() {
+    /* JADX INFO: renamed from: y */
+    public int getBaseBuildRange() {
         return 850000;
     }
 
@@ -2078,13 +1619,13 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
             if (changeTypeFilterAction.isPrevious) {
                 z7 = !z7;
             }
-            this.F = this.F.a(!z7);
+            this.F = this.F.cycleFilter(!z7);
         }
         if (abstractUnitAction instanceof AddCreditsAction) {
             this.team.d(10000.0f);
         }
         if (abstractUnitAction instanceof ChangeEditorTabAction) {
-            ((ChangeEditorTabAction) abstractUnitAction).n();
+            ((ChangeEditorTabAction) abstractUnitAction).applyTabChange();
         }
     }
 
@@ -2092,7 +1633,7 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         return GameEngine.getInstance().gameUI.getEditorOrBuilder();
     }
 
-    public static AbstractUnitAction unwrapAreaEditorAction(AbstractUnitAction abstractUnitAction) {
+    public static AbstractUnitAction unwrapEditorAction(AbstractUnitAction abstractUnitAction) {
         if (abstractUnitAction instanceof FilteredUnitAction) {
             abstractUnitAction = ((FilteredUnitAction) abstractUnitAction).q_();
         }
@@ -2102,492 +1643,44 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         return abstractUnitAction;
     }
 
-    public static boolean isAreaEditorAction(AbstractUnitAction abstractUnitAction) {
-        abstractUnitAction = unwrapAreaEditorAction(abstractUnitAction);
-        return abstractUnitAction == addCircleZoneAction || abstractUnitAction == addRectangleZoneAction || abstractUnitAction == editZoneAction || abstractUnitAction == deleteZoneAction || abstractUnitAction == addCircleMapPortalAction || abstractUnitAction == addRectangleMapPortalAction || abstractUnitAction == editMapPortalAction || abstractUnitAction == deleteMapPortalAction || abstractUnitAction == saveAreaMapAction;
+    public static boolean isEditorAction(AbstractUnitAction abstractUnitAction) {
+        abstractUnitAction = unwrapEditorAction(abstractUnitAction);
+        return EditorHooks.isAction(abstractUnitAction);
     }
 
-    public static boolean isAreaEditorAddAction(AbstractUnitAction abstractUnitAction) {
-        abstractUnitAction = unwrapAreaEditorAction(abstractUnitAction);
-        return abstractUnitAction == addCircleZoneAction || abstractUnitAction == addRectangleZoneAction || abstractUnitAction == addCircleMapPortalAction || abstractUnitAction == addRectangleMapPortalAction;
+    public static boolean isEditorAddAction(AbstractUnitAction abstractUnitAction) {
+        abstractUnitAction = unwrapEditorAction(abstractUnitAction);
+        return EditorHooks.isAddAction(abstractUnitAction);
     }
 
-    public static boolean isAreaEditorCircleAddAction(AbstractUnitAction abstractUnitAction) {
-        abstractUnitAction = unwrapAreaEditorAction(abstractUnitAction);
-        return abstractUnitAction == addCircleZoneAction || abstractUnitAction == addCircleMapPortalAction;
+    public static boolean isEditorCircleAddAction(AbstractUnitAction abstractUnitAction) {
+        abstractUnitAction = unwrapEditorAction(abstractUnitAction);
+        return EditorHooks.isCircleAction(abstractUnitAction);
     }
 
-    public static boolean isMapPortalEditorAddAction(AbstractUnitAction abstractUnitAction) {
-        abstractUnitAction = unwrapAreaEditorAction(abstractUnitAction);
-        return abstractUnitAction == addCircleMapPortalAction || abstractUnitAction == addRectangleMapPortalAction;
-    }
-
-    public static boolean isMapPortalEditorAction(AbstractUnitAction abstractUnitAction) {
-        abstractUnitAction = unwrapAreaEditorAction(abstractUnitAction);
-        return abstractUnitAction == addCircleMapPortalAction || abstractUnitAction == addRectangleMapPortalAction || abstractUnitAction == editMapPortalAction || abstractUnitAction == deleteMapPortalAction;
-    }
-
-    public static boolean isAreaEditorAvailable() {
+    public static boolean isEditorAvailable() {
         GameEngine gameEngine = GameEngine.getInstance();
         return gameEngine != null && gameEngine.isGameStarted && gameEngine.missionEngine != null && gameEngine.gameUI != null && gameEngine.gameUI.getEditorOrBuilder() != null && !gameEngine.replayEngine.j();
     }
 
-    static void addAreaZoneAt(float x, float y, boolean circle, float width, float height) {
-        GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        try {
-            int zoneCount = gameEngine.missionEngine.addAreaControlEditorZone(x, y, circle, width, height);
-            gameEngine.gameUI.showMediumPriorityMessage("Added " + (circle ? "circle" : "rect") + " zone #" + zoneCount);
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Area editor", "Failed to add area zone: " + e.getMessage());
-        }
+    public static void addEditorBounds(AbstractUnitAction action, float startX, float startY, float endX, float endY, boolean circle) {
+        action = unwrapEditorAction(action);
+        if (EditorHooks.isAction(action)) EditorHooks.addBounds(action, startX, startY, endX, endY);
     }
 
-    public static void addAreaZoneBounds(float startX, float startY, float endX, float endY, boolean circle) {
-        GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        try {
-            int zoneCount = gameEngine.missionEngine.addAreaControlEditorZoneBounds(startX, startY, endX, endY, circle);
-            gameEngine.gameUI.showMediumPriorityMessage("Added " + (circle ? "circle" : "rect") + " zone #" + zoneCount);
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Area editor", "Failed to add area zone: " + e.getMessage());
-        }
-    }
-
-    public static void addAreaEditorBounds(AbstractUnitAction action, float startX, float startY, float endX, float endY, boolean circle) {
-        if (isMapPortalEditorAddAction(action)) {
-            requestAddMapPortalDialog(startX, startY, endX, endY, circle);
-        } else {
-            addAreaZoneBounds(startX, startY, endX, endY, circle);
-        }
-    }
-
-    static void requestAddMapPortalDialog(final float startX, final float startY, final float endX, final float endY, final boolean circle) {
-        showAddMapPortalDialog(startX, startY, endX, endY, circle, "", "");
-    }
-
-    private static void showAddMapPortalDialog(final float startX, final float startY, final float endX, final float endY, final boolean circle, final String targetMapPath, final String targetPortalId) {
-        final GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        final String selectedTargetMapPath = targetMapPath == null ? "" : targetMapPath.trim();
-        FormDialogInfoRowRequest targetMapRow = new FormDialogInfoRowRequest(
-                "Target map",
-                selectedTargetMapPath.isEmpty() ? "Select a map" : selectedTargetMapPath,
-                () -> CoreUiEventQueue.requestMapPathSelection(selectedTargetMapPath,
-                        selected -> showAddMapPortalDialog(startX, startY, endX, endY, circle, selected, targetPortalId))
-        );
-        CoreUiEventQueue.requestFormDialogWithInfoRows("Add Map Portal", "Create a map portal. Select the target map path.", new FormDialogInfoRowRequest[]{targetMapRow}, new String[]{"targetPortalId"}, new String[]{"Target portal id"}, new String[]{targetPortalId == null ? "" : targetPortalId}, new String[]{"optional"}, "Create", "Cancel", new FormDialogSubmitHandler() {
-            @Override
-            public void submit(Map<String, String> values) {
-                String portalId = parseOptionalString(values, "targetPortalId");
-                if (selectedTargetMapPath.isEmpty()) {
-                    gameEngine.showMessageBox("Map portal editor", "Select a target map first.");
-                    showAddMapPortalDialog(startX, startY, endX, endY, circle, selectedTargetMapPath, portalId);
-                    return;
-                }
-                try {
-                    int count = gameEngine.missionEngine.addMapPortalEditorPortalBounds(startX, startY, endX, endY, circle, selectedTargetMapPath, portalId);
-                    gameEngine.gameUI.showMediumPriorityMessage("Added " + (circle ? "circle" : "rect") + " map portal #" + count);
-                } catch (IllegalArgumentException e) {
-                    gameEngine.showMessageBox("Map portal editor", e.getMessage());
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    gameEngine.showMessageBox("Map portal editor", "Failed to add map portal: " + e.getMessage());
-                }
-            }
-        });
-    }
-
-    static void requestEditAreaZoneDialog(final float x, final float y) {
-        final GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        final AreaControlMode.EditorZoneProperties properties;
-        final int scoreLimit;
-        try {
-            properties = gameEngine.missionEngine.getAreaControlEditorZone(x, y);
-            scoreLimit = gameEngine.missionEngine.getAreaControlEditorScoreLimit();
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Area editor", "Failed to read area zone: " + e.getMessage());
-            return;
-        }
-        if (properties == null) {
-            gameEngine.gameUI.showMediumPriorityMessage("No area zone at selected point");
-            return;
-        }
-        String[] ids = new String[]{"id", "victoryScore", "shape", "x", "y", "width", "height", "captureTime", "neutralizeTime", "scoreRate", "scoreInterval", "maxCaptureWeight", "groundOnly", "startingOwner"};
-        String[] labels = new String[]{"Name", "Victory score", "Shape", "X", "Y", "Width", "Height", "Capture time", "Neutralize time", "Score rate", "Score interval", "Max capture weight", "Ground only", "Starting owner"};
-        String[] initial = new String[]{
-                properties.id,
-                String.valueOf(scoreLimit),
-                properties.circle ? "circle" : "rect",
-                trimFloat(properties.x),
-                trimFloat(properties.y),
-                trimFloat(properties.width),
-                trimFloat(properties.height),
-                trimFloat(properties.captureTimeSeconds),
-                trimFloat(properties.neutralizeTimeSeconds),
-                String.valueOf(properties.scoreRate),
-                trimFloat(properties.scoreIntervalSeconds),
-                trimFloat(properties.maxCaptureWeight),
-                String.valueOf(properties.groundOnly),
-                properties.startingOwner == -1 ? "neutral" : String.valueOf(properties.startingOwner)
-        };
-        String[] hints = new String[]{"A", "500", "rect/circle", "0", "0", "320", "320", "8", "4", "1", "3", "5", "true/false", "neutral or team id"};
-        CoreUiEventQueue.requestFormDialog("Edit Zone", "Edit area control zone properties.", ids, labels, initial, hints, "Save", "Cancel", new FormDialogSubmitHandler() {
-            @Override
-            public void submit(Map<String, String> values) {
-                try {
-                    properties.id = parseRequiredString(values, "id", "Name");
-                    properties.circle = parseShape(values, "shape", properties.circle);
-                    properties.x = parseFloat(values, "x", properties.x, "X");
-                    properties.y = parseFloat(values, "y", properties.y, "Y");
-                    properties.width = parsePositiveFloat(values, "width", properties.width, "Width");
-                    properties.height = parsePositiveFloat(values, "height", properties.height, "Height");
-                    properties.captureTimeSeconds = parsePositiveFloat(values, "captureTime", properties.captureTimeSeconds, "Capture time");
-                    properties.neutralizeTimeSeconds = parsePositiveFloat(values, "neutralizeTime", properties.neutralizeTimeSeconds, "Neutralize time");
-                    properties.scoreRate = parseNonNegativeInt(values, "scoreRate", properties.scoreRate, "Score rate");
-                    properties.scoreIntervalSeconds = parsePositiveFloat(values, "scoreInterval", properties.scoreIntervalSeconds, "Score interval");
-                    properties.maxCaptureWeight = parsePositiveFloat(values, "maxCaptureWeight", properties.maxCaptureWeight, "Max capture weight");
-                    properties.groundOnly = parseBoolean(values, "groundOnly", properties.groundOnly, "Ground only");
-                    properties.startingOwner = parseOwner(values, "startingOwner", properties.startingOwner, "Starting owner");
-                    int updatedScoreLimit = parsePositiveInt(values, "victoryScore", scoreLimit, "Victory score");
-                    String id = gameEngine.missionEngine.updateAreaControlEditorZone(x, y, properties);
-                    if (id == null) {
-                        gameEngine.gameUI.showMediumPriorityMessage("No area zone at selected point");
-                    } else {
-                        gameEngine.missionEngine.updateAreaControlEditorScoreLimit(updatedScoreLimit);
-                        gameEngine.gameUI.showMediumPriorityMessage("Updated area zone: " + id);
-                    }
-                } catch (IllegalArgumentException e) {
-                    gameEngine.showMessageBox("Area editor", e.getMessage());
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    gameEngine.showMessageBox("Area editor", "Failed to update area zone: " + e.getMessage());
-                }
-            }
-        });
-    }
-
-    static void deleteAreaZoneAt(float x, float y) {
-        GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        try {
-            String deletedZone = gameEngine.missionEngine.removeAreaControlEditorZone(x, y);
-            if (deletedZone == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("No area zone at selected point");
-            } else {
-                gameEngine.gameUI.showMediumPriorityMessage("Deleted area zone: " + deletedZone);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Area editor", "Failed to delete area zone: " + e.getMessage());
-        }
-    }
-
-    static void requestEditMapPortalDialog(final float x, final float y) {
-        showEditMapPortalDialog(x, y, null);
-    }
-
-    private static void showEditMapPortalDialog(final float x, final float y, final String targetMapPath) {
-        final GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        final MapPortalMode.EditorPortalProperties properties;
-        try {
-            properties = gameEngine.missionEngine.getMapPortalEditorPortal(x, y);
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Map portal editor", "Failed to read map portal: " + e.getMessage());
-            return;
-        }
-        if (properties == null) {
-            gameEngine.gameUI.showMediumPriorityMessage("No map portal at selected point");
-            return;
-        }
-        final String selectedTargetMapPath = targetMapPath == null
-                ? (properties.targetMapId == null ? "" : properties.targetMapId.trim())
-                : targetMapPath.trim();
-        FormDialogInfoRowRequest targetMapRow = new FormDialogInfoRowRequest(
-                "Target map",
-                selectedTargetMapPath.isEmpty() ? "Select a map" : selectedTargetMapPath,
-                () -> CoreUiEventQueue.requestMapPathSelection(selectedTargetMapPath,
-                        selected -> showEditMapPortalDialog(x, y, selected))
-        );
-        String[] ids = new String[]{"id", "shape", "x", "y", "width", "height", "targetPortalId"};
-        String[] labels = new String[]{"Name", "Shape", "X", "Y", "Width", "Height", "Target portal id"};
-        String[] initial = new String[]{
-                properties.id,
-                properties.circle ? "circle" : "rect",
-                trimFloat(properties.x),
-                trimFloat(properties.y),
-                trimFloat(properties.width),
-                trimFloat(properties.height),
-                properties.targetPortalId == null ? "" : properties.targetPortalId
-        };
-        String[] hints = new String[]{"portal1", "rect/circle", "0", "0", "360", "220", "optional"};
-        CoreUiEventQueue.requestFormDialogWithInfoRows("Edit Map Portal", "Edit map portal properties. Select the target map path.", new FormDialogInfoRowRequest[]{targetMapRow}, ids, labels, initial, hints, "Save", "Cancel", new FormDialogSubmitHandler() {
-            @Override
-            public void submit(Map<String, String> values) {
-                if (selectedTargetMapPath.isEmpty()) {
-                    gameEngine.showMessageBox("Map portal editor", "Select a target map first.");
-                    return;
-                }
-                try {
-                    properties.id = parseRequiredString(values, "id", "Name");
-                    properties.circle = parseShape(values, "shape", properties.circle);
-                    properties.x = parseFloat(values, "x", properties.x, "X");
-                    properties.y = parseFloat(values, "y", properties.y, "Y");
-                    properties.width = parsePositiveFloat(values, "width", properties.width, "Width");
-                    properties.height = parsePositiveFloat(values, "height", properties.height, "Height");
-                    properties.targetMapId = selectedTargetMapPath;
-                    properties.targetPortalId = parseOptionalString(values, "targetPortalId");
-                    String id = gameEngine.missionEngine.updateMapPortalEditorPortal(x, y, properties);
-                    if (id == null) {
-                        gameEngine.gameUI.showMediumPriorityMessage("No map portal at selected point");
-                    } else {
-                        gameEngine.gameUI.showMediumPriorityMessage("Updated map portal: " + id);
-                    }
-                } catch (IllegalArgumentException e) {
-                    gameEngine.showMessageBox("Map portal editor", e.getMessage());
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    gameEngine.showMessageBox("Map portal editor", "Failed to update map portal: " + e.getMessage());
-                }
-            }
-        });
-    }
-
-    static void deleteMapPortalAt(float x, float y) {
-        GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        try {
-            String deletedPortal = gameEngine.missionEngine.removeMapPortalEditorPortal(x, y);
-            if (deletedPortal == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("No map portal at selected point");
-            } else {
-                gameEngine.gameUI.showMediumPriorityMessage("Deleted map portal: " + deletedPortal);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Map portal editor", "Failed to delete map portal: " + e.getMessage());
-        }
-    }
-
-    static void requestSaveAreaMapDialog() {
-        String defaultName = defaultMapExportName();
-        CoreUiEventQueue.requestFormDialog("Save Map", "Export this sandbox map with all editor features.", new String[]{"name"}, new String[]{"Map name"}, new String[]{defaultName}, new String[]{defaultName}, "Save", "Cancel", new FormDialogSubmitHandler() {
-            @Override
-            public void submit(Map<String, String> values) {
-                exportAreaMap(values.get("name"));
-            }
-        });
-    }
-
-    static void exportAreaMap(String mapName) {
-        GameEngine gameEngine = GameEngine.getInstance();
-        if (!isAreaEditorAvailable()) {
-            gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
-            return;
-        }
-        String exportName = sanitizeMapExportName(mapName);
-        String targetPath = "/SD/rustedWarfare/maps/" + exportName + ".tmx";
-        try {
-            gameEngine.missionEngine.exportEditorMap(targetPath);
-            gameEngine.gameUI.showMediumPriorityMessage("Map exported: " + exportName);
-        } catch (Exception e) {
-            e.printStackTrace();
-            gameEngine.showMessageBox("Map editor", "Failed to export map: " + e.getMessage());
-        }
-    }
-
-    static float parsePositiveFloat(Map<String, String> values, String key, float defaultValue, String label) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        try {
-            float parsed = Float.parseFloat(value.trim());
-            if (Float.isNaN(parsed) || Float.isInfinite(parsed) || parsed <= 0.0f) {
-                throw new NumberFormatException();
-            }
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(label + " must be a number greater than 0");
-        }
-    }
-
-    static float parseFloat(Map<String, String> values, String key, float defaultValue, String label) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        try {
-            float parsed = Float.parseFloat(value.trim());
-            if (Float.isNaN(parsed) || Float.isInfinite(parsed)) {
-                throw new NumberFormatException();
-            }
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(label + " must be a valid number");
-        }
-    }
-
-    static int parseNonNegativeInt(Map<String, String> values, String key, int defaultValue, String label) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        try {
-            int parsed = Integer.parseInt(value.trim());
-            if (parsed < 0) {
-                throw new NumberFormatException();
-            }
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(label + " must be a whole number of 0 or greater");
-        }
-    }
-
-    static int parsePositiveInt(Map<String, String> values, String key, int defaultValue, String label) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        try {
-            int parsed = Integer.parseInt(value.trim());
-            if (parsed <= 0) {
-                throw new NumberFormatException();
-            }
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(label + " must be a whole number greater than 0");
-        }
-    }
-
-    static boolean parseBoolean(Map<String, String> values, String key, boolean defaultValue, String label) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        value = value.trim();
-        if ("true".equalsIgnoreCase(value) || "yes".equalsIgnoreCase(value) || "1".equals(value)) {
-            return true;
-        }
-        if ("false".equalsIgnoreCase(value) || "no".equalsIgnoreCase(value) || "0".equals(value)) {
-            return false;
-        }
-        throw new IllegalArgumentException(label + " must be true or false");
-    }
-
-    static boolean parseShape(Map<String, String> values, String key, boolean defaultValue) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        value = value.trim();
-        if ("circle".equalsIgnoreCase(value) || "ellipse".equalsIgnoreCase(value)) {
-            return true;
-        }
-        if ("rect".equalsIgnoreCase(value) || "rectangle".equalsIgnoreCase(value)) {
-            return false;
-        }
-        throw new IllegalArgumentException("Shape must be rect or circle");
-    }
-
-    static int parseOwner(Map<String, String> values, String key, int defaultValue, String label) {
-        String value = values.get(key);
-        if (value == null || value.trim().equals(VariableScope.nullOrMissingString)) {
-            return defaultValue;
-        }
-        value = value.trim();
-        if ("neutral".equalsIgnoreCase(value) || "none".equalsIgnoreCase(value) || "-1".equals(value)) {
-            return -1;
-        }
-        try {
-            int parsed = Integer.parseInt(value);
-            if (parsed < 0) {
-                throw new NumberFormatException();
-            }
-            return parsed;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(label + " must be neutral or a team id of 0 or greater");
-        }
-    }
-
-    static String parseRequiredString(Map<String, String> values, String key, String label) {
-        String value = values.get(key);
-        value = value == null ? VariableScope.nullOrMissingString : value.trim();
-        if (value.equals(VariableScope.nullOrMissingString)) {
-            throw new IllegalArgumentException(label + " must not be empty");
-        }
-        return value;
-    }
-
-    static String parseOptionalString(Map<String, String> values, String key) {
-        String value = values.get(key);
-        value = value == null ? VariableScope.nullOrMissingString : value.trim();
-        return value.equals(VariableScope.nullOrMissingString) ? null : value;
-    }
-
-    static String defaultMapExportName() {
-        return "area_control_" + Utility.formatCurrentDate("yyyyMMdd_HHmmss");
-    }
-
-    static String sanitizeMapExportName(String name) {
-        String safeName = name == null ? VariableScope.nullOrMissingString : name.trim();
-        if (safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".tmx")) {
-            safeName = safeName.substring(0, safeName.length() - 4);
-        }
-        if (safeName.equals(VariableScope.nullOrMissingString)) {
-            safeName = defaultMapExportName();
-        }
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < safeName.length(); i++) {
-            char c = safeName.charAt(i);
-            if (c == '.' || c == '/' || c == '\\' || c == '|' || c == '?' || c == ':' || c == '*' || c == '"' || c == '<' || c == '>') {
-                builder.append('_');
-            } else {
-                builder.append(c);
-            }
-        }
-        return builder.length() == 0 ? defaultMapExportName() : builder.toString();
-    }
-
-    static String trimFloat(float value) {
-        if (value == (int) value) {
-            return String.valueOf((int) value);
-        }
-        return String.valueOf(value);
+    /**
+     * Returns true when the action's mod drew its own drag preview.
+     */
+    public static boolean drawEditorPreview(AbstractUnitAction action, float startX, float startY, float endX, float endY) {
+        action = unwrapEditorAction(action);
+        return EditorHooks.drawPreview(action, startX, startY, endX, endY);
     }
 
     public static boolean a(AbstractUnitAction abstractUnitAction, BaseUnit baseUnit) {
         if (abstractUnitAction instanceof FilteredUnitAction) {
             abstractUnitAction = ((FilteredUnitAction) abstractUnitAction).q_();
         }
-        if (abstractUnitAction == freezeAIAction || abstractUnitAction == w || abstractUnitAction == x || abstractUnitAction == finishQueueAction || abstractUnitAction == removeUnitsAction || abstractUnitAction == unitCloneAction || abstractUnitAction == z || abstractUnitAction == changeAllianceAction || abstractUnitAction == startRecordingAction || abstractUnitAction == s || abstractUnitAction == t || abstractUnitAction == B || abstractUnitAction == C || abstractUnitAction == addCircleZoneAction || abstractUnitAction == addRectangleZoneAction || abstractUnitAction == editZoneAction || abstractUnitAction == deleteZoneAction || abstractUnitAction == addCircleMapPortalAction || abstractUnitAction == addRectangleMapPortalAction || abstractUnitAction == editMapPortalAction || abstractUnitAction == deleteMapPortalAction || abstractUnitAction == saveAreaMapAction) {
+        if (abstractUnitAction == freezeAIAction || abstractUnitAction == w || abstractUnitAction == x || abstractUnitAction == finishQueueAction || abstractUnitAction == removeUnitsAction || abstractUnitAction == unitCloneAction || abstractUnitAction == z || abstractUnitAction == changeAllianceAction || abstractUnitAction == startRecordingAction || abstractUnitAction == s || abstractUnitAction == t || abstractUnitAction == B || abstractUnitAction == C || EditorHooks.isAction(abstractUnitAction)) {
             return true;
         }
         return false;
@@ -2630,15 +1723,7 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         ArrayList arrayList2 = new ArrayList();
         arrayList2.add(new AddCreditsAction());
         arrayList2.add(y);
-        arrayList2.add(addCircleZoneAction);
-        arrayList2.add(addRectangleZoneAction);
-        arrayList2.add(editZoneAction);
-        arrayList2.add(deleteZoneAction);
-        arrayList2.add(addCircleMapPortalAction);
-        arrayList2.add(addRectangleMapPortalAction);
-        arrayList2.add(editMapPortalAction);
-        arrayList2.add(deleteMapPortalAction);
-        arrayList2.add(saveAreaMapAction);
+        arrayList2.addAll(EditorHooks.actions());
         arrayList2.add(reloadUnitsAction);
         arrayList2.add(reloadOnlyActiveUnitsAction);
         arrayList2.add(removeUnitsAction);
@@ -2684,15 +1769,15 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
             if (iCompareTo3 != 0) {
                 return iCompareTo3;
             }
-            UnitPrice unitPriceU = unitType.u();
-            UnitPrice unitPriceU2 = unitType2.u();
-            UnitPrice unitPriceB = unitType.B();
-            UnitPrice unitPriceB2 = unitType2.B();
+            UnitPrice unitPriceU = unitType.getPrice();
+            UnitPrice unitPriceU2 = unitType2.getPrice();
+            UnitPrice unitPriceB = unitType.getStreamingCost();
+            UnitPrice unitPriceB2 = unitType2.getStreamingCost();
             if (unitPriceB != null) {
-                unitPriceU = UnitPrice.a(unitPriceU, unitPriceB);
+                unitPriceU = UnitPrice.add(unitPriceU, unitPriceB);
             }
             if (unitPriceB2 != null) {
-                unitPriceU2 = UnitPrice.a(unitPriceU2, unitPriceB2);
+                unitPriceU2 = UnitPrice.add(unitPriceU2, unitPriceB2);
             }
             int iCompareTo4 = unitPriceU.compareTo(unitPriceU2);
             if (iCompareTo4 != 0) {
@@ -2721,88 +1806,12 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
     @Override // com.corrodinggames.rts.game.units.BaseUnit
     public void a(AbstractUnitAction abstractUnitAction, boolean z2, PointF pointF, BaseUnit baseUnit) {
         GameEngine gameEngine = GameEngine.getInstance();
-        abstractUnitAction = unwrapAreaEditorAction(abstractUnitAction);
-        if (isAreaEditorAction(abstractUnitAction) && !isAreaEditorAvailable()) {
+        abstractUnitAction = unwrapEditorAction(abstractUnitAction);
+        if (isEditorAction(abstractUnitAction) && !isEditorAvailable()) {
             gameEngine.gameUI.showMediumPriorityMessage("Area editor is only available while sandbox editor is active");
             return;
         }
-        if (abstractUnitAction == addCircleZoneAction || abstractUnitAction == addRectangleZoneAction) {
-            if (z2) {
-                return;
-            }
-            if (pointF == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("Select a map point for the area zone");
-                return;
-            }
-            boolean circle = abstractUnitAction == addCircleZoneAction;
-            addAreaZoneAt(pointF.x, pointF.y, circle, circle ? DEFAULT_CIRCLE_ZONE_SIZE : DEFAULT_RECT_ZONE_WIDTH, circle ? DEFAULT_CIRCLE_ZONE_SIZE : DEFAULT_RECT_ZONE_HEIGHT);
-            return;
-        }
-        if (abstractUnitAction == addCircleMapPortalAction || abstractUnitAction == addRectangleMapPortalAction) {
-            if (z2) {
-                return;
-            }
-            if (pointF == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("Drag on the map to create a map portal");
-                return;
-            }
-            boolean circle = abstractUnitAction == addCircleMapPortalAction;
-            float width = circle ? DEFAULT_CIRCLE_ZONE_SIZE : 360.0f;
-            float height = circle ? DEFAULT_CIRCLE_ZONE_SIZE : 220.0f;
-            requestAddMapPortalDialog(pointF.x - (width * 0.5f), pointF.y - (height * 0.5f), pointF.x + (width * 0.5f), pointF.y + (height * 0.5f), circle);
-            return;
-        }
-        if (abstractUnitAction == editZoneAction) {
-            if (z2) {
-                return;
-            }
-            if (pointF == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("Select an area zone to edit");
-                return;
-            }
-            requestEditAreaZoneDialog(pointF.x, pointF.y);
-            return;
-        }
-        if (abstractUnitAction == editMapPortalAction) {
-            if (z2) {
-                return;
-            }
-            if (pointF == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("Select a map portal to edit");
-                return;
-            }
-            requestEditMapPortalDialog(pointF.x, pointF.y);
-            return;
-        }
-        if (abstractUnitAction == deleteZoneAction) {
-            if (z2) {
-                return;
-            }
-            if (pointF == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("Select an area zone to delete");
-                return;
-            }
-            deleteAreaZoneAt(pointF.x, pointF.y);
-            return;
-        }
-        if (abstractUnitAction == deleteMapPortalAction) {
-            if (z2) {
-                return;
-            }
-            if (pointF == null) {
-                gameEngine.gameUI.showMediumPriorityMessage("Select a map portal to delete");
-                return;
-            }
-            deleteMapPortalAt(pointF.x, pointF.y);
-            return;
-        }
-        if (abstractUnitAction == saveAreaMapAction) {
-            if (z2) {
-                return;
-            }
-            requestSaveAreaMapDialog();
-            return;
-        }
+        if (EditorHooks.execute(abstractUnitAction, pointF, z2)) return;
         if (abstractUnitAction == reloadUnitsAction) {
             if (w()) {
                 GameEngine.logColored("Not reloading units: Need to keep network sync");
@@ -2864,7 +1873,7 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
                         if (baseUnit2.transportContainer == null && baseUnit2.parentEntity == null) {
                             baseUnit2.removeFromGame();
                             if ((baseUnit2 instanceof OrderableUnit) && baseUnit2.bI()) {
-                                gameEngine.pathfindingEngine.a((OrderableUnit) baseUnit2);
+                                gameEngine.pathfindingEngine.updateCostsForUnit((OrderableUnit) baseUnit2);
                             }
                         }
                     } else if (abstractUnitAction == killUnitsAction) {
@@ -2876,9 +1885,9 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
                     } else if (i3 <= 4) {
                         if (!baseUnit2.bI() && !(baseUnit2 instanceof Tree) && !baseUnit2.isDead && baseUnit2.transportContainer == null && baseUnit2.parentEntity == null) {
                             i3++;
-                            UnitType unitTypeR = baseUnit2.r();
+                            UnitType unitTypeR = baseUnit2.getUnitType();
                             for (int i4 = -25; i4 < 25; i4++) {
-                                BaseUnit baseUnitA = unitTypeR.a();
+                                BaseUnit baseUnitA = unitTypeR.createUnitInstance();
                                 baseUnitA.posX = baseUnit2.posX + (i4 * 0.5f) + 1.0f;
                                 baseUnitA.posY = baseUnit2.posY + (i4 * 0.5f) + 1.0f;
                                 baseUnitA.setUnitTeam(baseUnit2.team);
@@ -2969,10 +1978,10 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
             gameEngine.isTriggerDebugMode = !gameEngine.isTriggerDebugMode;
         }
         if (abstractUnitAction == C) {
-            gameEngine.gameStatistics.a();
+            gameEngine.gameStatistics.reset();
         }
         if (abstractUnitAction instanceof SetTerrainTypeAction) {
-            TerrainAutotiler.a(((SetTerrainTypeAction) abstractUnitAction).terrainType, pointF);
+            TerrainAutotiler.setTerrainType(((SetTerrainTypeAction) abstractUnitAction).terrainType, pointF);
         }
         super.a(abstractUnitAction, z2, pointF, baseUnit);
     }
@@ -3013,12 +2022,14 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
     }
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit
-    public boolean u() {
+    /* JADX INFO: renamed from: u */
+    public boolean isExcludedFromUnitLogic() {
         return true;
     }
 
     @Override // com.corrodinggames.rts.game.units.MovableUnit, com.corrodinggames.rts.game.units.OrderableUnit
-    public boolean I() {
+    /* JADX INFO: renamed from: I */
+    public boolean isMovableUnit() {
         return false;
     }
 
@@ -3044,7 +2055,8 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
     }
 
     @Override // com.corrodinggames.rts.game.units.BaseUnit
-    public boolean P() {
+    /* JADX INFO: renamed from: P */
+    public boolean isUntransportable() {
         return true;
     }
 
@@ -3055,16 +2067,18 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
 
     @Override
     // com.corrodinggames.rts.game.units.OrderableUnit, com.corrodinggames.rts.game.units.BaseUnit, com.corrodinggames.rts.gameFramework.PositionedObject, com.corrodinggames.rts.gameFramework.GameObject, com.corrodinggames.rts.gameFramework.Serializable
-    public void a(GameOutputStream gameOutputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void writeTo(GameOutputStream gameOutputStream) throws IOException {
         gameOutputStream.writeByte(1);
         gameOutputStream.writeEnumOrdinal(this.G);
         gameOutputStream.writeStringNullable(this.H);
-        super.a(gameOutputStream);
+        super.writeTo(gameOutputStream);
     }
 
     @Override
     // com.corrodinggames.rts.game.units.OrderableUnit, com.corrodinggames.rts.game.units.BaseUnit, com.corrodinggames.rts.gameFramework.PositionedObject, com.corrodinggames.rts.gameFramework.GameObject
-    public void a(GameInputStream gameInputStream) throws IOException {
+    /* JADX INFO: renamed from: a */
+    public void readFromInputStream(GameInputStream gameInputStream) throws IOException {
         byte b = gameInputStream.readByte();
         this.G = (EditorTab) gameInputStream.readEnumOrdinalOrNull(EditorTab.class);
         if (this.G == null) {
@@ -3073,6 +2087,6 @@ public class EditorOrBuilder extends LandUnit implements UnitPathPoints {
         if (b >= 1) {
             this.H = gameInputStream.readNullableString();
         }
-        super.a(gameInputStream);
+        super.readFromInputStream(gameInputStream);
     }
 }

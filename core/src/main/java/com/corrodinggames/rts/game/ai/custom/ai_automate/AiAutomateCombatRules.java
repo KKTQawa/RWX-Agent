@@ -106,7 +106,7 @@ final class MechRule implements AiAutomateRule {
         int eligible = 0;
         for (OrderableUnit unit : runtime.friends()) {
             if (!AiAutomateSupport.combatUnit(unit, team) || !config.matches(unit)) continue;
-            String type = unit.r().v().toLowerCase(Locale.ROOT);
+            String type = unit.getUnitType().getUnitTypeId().toLowerCase(Locale.ROOT);
             if (!type.contains("mech")) continue;
             if (type.contains("engineer")) continue;
             AiAutomate.Visit visit = runtime.visit(unit, id(), true);
@@ -208,10 +208,10 @@ final class DiveRule implements AiAutomateRule {
             if (target == null || target.isDead || !unit.isWithinEngagementRange(target)) continue;
             // 目标在水下要用鱼雷，其余情况上浮以便对地/对空开火（与原版 AIController 一致）。
             boolean wantSurface = !target.isTouchingWater();
-            boolean surfaced = !unit.Q();
+            boolean surfaced = !unit.isSubmerged();
             if (wantSurface == surfaced) continue;
             AbstractUnitAction action = wantSurface ? surface : dive;
-            if (!action.b(unit) || !action.canAfford(unit, false)) continue;
+            if (!action.isEnabled(unit) || !action.canAfford(unit, false)) continue;
             if (runtime.action(unit, id(), action)) {
                 runtime.trigger(id(), "#" + unit.objectId + (wantSurface ? " 上浮" : " 下潜")
                         + "（目标 #" + target.objectId + "）");

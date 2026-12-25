@@ -291,7 +291,7 @@ object DamageRegistry : OwnedRegistry {
         if (projectile.targetUnit == null) return
         val length = length(directionX, directionY) ?: return
 
-        val units = BaseUnit.bE.a()
+        val units = BaseUnit.bE.getElements()
         val size = BaseUnit.bE.size
         for (index in 0 until size) {
             val target = units[index] ?: continue
@@ -355,7 +355,7 @@ object DamageRegistry : OwnedRegistry {
         val targetTeam = target.team ?: return false
         if (!sourceTeam.c(targetTeam)) return false
         val tags = damage.rayDamageSecondaryTargetTags ?: return true
-        return AnimationTag.a(tags, target.tags)
+        return AnimationTag.intersects(tags, target.tags)
     }
 
     private fun length(directionX: Float, directionY: Float): Float? {

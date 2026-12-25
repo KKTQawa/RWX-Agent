@@ -277,10 +277,10 @@ public final class EngineEvidence extends UnitEventListener {
         return enemy;
     }
     public static boolean eligible(BaseUnit unit){
-        if(unit==null||unit.r()==null||unit.team==null||unit.team.teamId<0)return false;
+        if(unit==null||unit.getUnitType()==null||unit.team==null||unit.team.teamId<0)return false;
         if(unit.getClass().getPackageName().contains(".bug"))return false;
-        if(unit.r() instanceof CustomUnitConfig){CustomUnitConfig c=(CustomUnitConfig)unit.r();return c.modInfo==null&&!c.isBio;}
-        return unit.r()!=UnitTypeEnum.tree&&unit.r()!=UnitTypeEnum.crystalResource;
+        if(unit.getUnitType() instanceof CustomUnitConfig){CustomUnitConfig c=(CustomUnitConfig)unit.getUnitType();return c.modInfo==null&&!c.isBio;}
+        return unit.getUnitType()!=UnitTypeEnum.tree&&unit.getUnitType()!=UnitTypeEnum.crystalResource;
     }
     private void register(BaseUnit unit){
         if(!eligible(unit)||unit.isDead||unit.isDestroyed)return;
@@ -290,7 +290,7 @@ public final class EngineEvidence extends UnitEventListener {
         }
     }
     private String side(BaseUnit unit){return unit.team==team?"self":team.c(unit.team)?"enemy":"ally";}
-    private static String type(BaseUnit unit){return unit.r().v();}
+    private static String type(BaseUnit unit){return unit.getUnitType().getUnitTypeId();}
     private static boolean builder(BaseUnit unit){
         return Set.of("builder","builderShip","mechEngineer","combatEngineer","experimentalSpider",
                 "experimentalGunship","experimentalGunshipLanded","modularSpider","modularSpider_nonEmpty").contains(type(unit));
@@ -306,7 +306,7 @@ public final class EngineEvidence extends UnitEventListener {
             if(f.dx()!=null)for(Object raw:f.dx()){
                 Projectile q=(Projectile)raw;AbstractUnitAction action=q.j==null?null:((OrderableUnit)unit).validateActionId(q.j);
                 rows.add(data("action",q.j==null?null:q.j.getId(),"kind",action!=null&&produces(action)?"produce":"upgrade_or_action",
-                        "type",q.unitType==null?null:q.unitType.v(),"count",q.launchDelay));
+                        "type",q.unitType==null?null:q.unitType.getUnitTypeId(),"count",q.launchDelay));
             }
         }
         return rows;
@@ -331,16 +331,16 @@ public final class EngineEvidence extends UnitEventListener {
             boolean production=produces(action);factory|=production;
             if(options&&(production||builder(unit)&&action.getUnitType()!=null)){
                 actions.put(action.getActionIdString(),data("kind",production?"produce":"build",
-                        "type",action.getUnitType().v(),"cost",action.getPrice().a(),
-                        "available",unit.buildProgress>=1&&!action.isNotAvailable(unit)&&action.b(unit),
+                        "type",action.getUnitType().getUnitTypeId(),"cost",action.getPrice().getCredits(),
+                        "available",unit.buildProgress>=1&&!action.isNotAvailable(unit)&&action.isEnabled(unit),
                         "affordable",action.canAfford(unit,false)));
             }
         }
         Map<String,Object> task=w==null?null:data("type",w.getCommandType().name(),"targetId",w.getTargetUnit()==null?null:w.getTargetUnit().objectId,
-                "x",w.getTargetX(),"y",w.getTargetY(),"buildType",w.getBuildUnitType()==null?null:w.getBuildUnitType().v(),"count",w.getBuildQueueSize());
+                "x",w.getTargetX(),"y",w.getTargetY(),"buildType",w.getBuildUnitType()==null?null:w.getBuildUnitType().getUnitTypeId(),"count",w.getBuildQueueSize());
         Map<String,Object> result=data("id",unit.objectId,"life",0,"type",type(unit),"side",side(unit),
                 "x",unit.posX,"y",unit.posY,"alive",!unit.isDead&&!unit.isDestroyed,"complete",unit.buildProgress>=1,
-                "visible",unit.d(team),"canAttack",weapon,"idle",idle,"workIdle",workIdle,"building",unit.bI(),
+                "visible",unit.isVisibleToTeam(team),"canAttack",weapon,"idle",idle,"workIdle",workIdle,"building",unit.bI(),
                 "mobile",!unit.bI(),"builder",builder(unit),"factory",factory,"task",task,"queue",queue,
                 "capRemaining",Math.max(0,team.getUnitCap()-team.getNonBuildingUnitCountIncludingQueued()),
                 "hp",unit.currentHealth,"maxHp",unit.maxHealth);
@@ -550,7 +550,7 @@ public final class EngineEvidence extends UnitEventListener {
             economy.flush();output.flush();nextSample+=1000;
         }
     }
-    @Override public void a(BaseUnit attacker,BaseUnit victim,Object unused) { }
+    @Override public void onUnitKilled(BaseUnit attacker,BaseUnit victim,Object unused) { }
     /**
      * The subset of a unit snapshot an ambush judgement needs: identity, side, position, whether it
      * was idle (so it could not have been fighting back), whether it can shoot, and whether our team
@@ -705,10 +705,10 @@ public final class EngineEvidence extends UnitEventListener {
         EngineEvidence s=current;Request request=REQUEST.get();if(s==null||request==null)return;
         try{
             List<Map<String,Object>> units=new ArrayList<>();
-            for(Long id:ids){BaseUnit u=GameObject.a(id,true);if(eligible(u)&&!u.isDead)units.add(s.snapshot(u,false));}
+            for(Long id:ids){BaseUnit u=GameObject.getUnitById(id, true);if(eligible(u)&&!u.isDead)units.add(s.snapshot(u,false));}
             s.write("intent",data("commandId",request.id,"units",ids,"refs",s.references(ids,target,false),"operation",operation,
                     "controlled",units,"targetId",target,"x",x,"y",y,
-                    "targetUnit",target==null||!eligible(GameObject.a(target,true))?null:s.snapshot(GameObject.a(target,true),false)));
+                    "targetUnit",target==null||!eligible(GameObject.getUnitById(target, true))?null:s.snapshot(GameObject.getUnitById(target, true),false)));
         }catch(IOException|RuntimeException e){fail(e);}
     }
     private List<Map<String,Object>> references(List<Long> ids,Long target,boolean receipt){
@@ -716,7 +716,7 @@ public final class EngineEvidence extends UnitEventListener {
         for(Long id:ids)refs.add(reference(id,"controlled",receipt));if(target!=null)refs.add(reference(target,"target",receipt));return refs;
     }
     private Map<String,Object> reference(long id,String role,boolean receipt){
-        BaseUnit u=GameObject.a(id,true);
+        BaseUnit u=GameObject.getUnitById(id, true);
         String status=u==null?"missing":u.isDead?"dead":u.isDestroyed?"removed":role.equals("controlled")&&u.team!=team?"wrong_team":"valid";
         return data("id",id,"life",0,"role",role,"status",status,"checkedMs",engine.gameTimeMillis,
                 "atReceipt",receipt,"eligibleKnown",u!=null||deathTimes.containsKey(id),
@@ -735,7 +735,7 @@ public final class EngineEvidence extends UnitEventListener {
                 BaseUnit asset=s.monitored.get(open.unitId);
                 if(asset!=null)s.checkIdle(open,s.snapshot(asset,true));
             }
-            for(Long id:ids){BaseUnit unit=GameObject.a(id,true);if(eligible(unit))before.put(id,s.snapshot(unit,false));}
+            for(Long id:ids){BaseUnit unit=GameObject.getUnitById(id, true);if(eligible(unit))before.put(id,s.snapshot(unit,false));}
             Application a=new Application("N-"+(++nativeNumber),ORIGINS.get(command),List.copyOf(ids),before);
             s.writeNative(command,a,"before",List.of());return a;
         }catch(IOException|RuntimeException e){fail(e);return null;}
@@ -744,7 +744,7 @@ public final class EngineEvidence extends UnitEventListener {
         EngineEvidence s=current;if(s==null||application==null)return;
         try{
             List<Map<String,Object>> results=new ArrayList<>();
-            for(Long id:application.units){BaseUnit unit=GameObject.a(id,true);if(!eligible(unit))continue;
+            for(Long id:application.units){BaseUnit unit=GameObject.getUnitById(id, true);if(!eligible(unit))continue;
                 Map<String,Object> before=application.before.get(id),after=s.snapshot(unit,false);
                 if(before==null)continue;
                 List<Map<String,Object>> added=queueAdded(before,after);
@@ -753,7 +753,7 @@ public final class EngineEvidence extends UnitEventListener {
                 results.add(data("unitId",id,"life",0,"applied",changed?true:null,"queueAdded",added));
             }
             s.writeNative(command,application,"after",results);
-            for(Long id:application.units){BaseUnit u=GameObject.a(id,true);if(eligible(u))s.unit(u,true);}
+            for(Long id:application.units){BaseUnit u=GameObject.getUnitById(id, true);if(eligible(u))s.unit(u,true);}
         }catch(IOException|RuntimeException e){fail(e);}
     }
     @SuppressWarnings("unchecked") private static List<Map<String,Object>> queueAdded(Map<String,Object> before,Map<String,Object> after){
@@ -784,7 +784,7 @@ public final class EngineEvidence extends UnitEventListener {
                 "action",command.actionId==null?null:command.actionId.getId(),
                 "x",w==null?null:w.getTargetX(),"y",w==null?null:w.getTargetY(),
                 "targetId",w==null||w.getTargetUnit()==null?null:w.getTargetUnit().objectId,
-                "buildType",w==null||w.getBuildUnitType()==null?null:w.getBuildUnitType().v(),
+                "buildType",w==null||w.getBuildUnitType()==null?null:w.getBuildUnitType().getUnitTypeId(),
                 "count",w==null?null:w.getBuildQueueSize(),
                 "system",command.isSystemAction,
                 "queued",command.isQueued,"results",results));

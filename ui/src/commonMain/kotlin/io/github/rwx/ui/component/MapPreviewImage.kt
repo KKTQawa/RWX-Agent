@@ -5,7 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -14,7 +17,7 @@ import androidx.compose.ui.platform.testTag
 import com.corrodinggames.rts.gameFramework.file.FileHelper
 import io.github.rwx.LegacyAssetBridge
 import io.github.rwx.i18n.I18n
-import io.github.rwx.ui.theme.LocalColorScheme
+import io.github.rwx.ui.LocalColorScheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,7 +25,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 
 typealias MapPreviewLoader = suspend (String) -> ImageBitmap?
 
-/** Reuse platform asset resolution, but decode directly to Compose rather than allocating a Kool texture. */
+
 internal val defaultMapPreviewLoader: MapPreviewLoader = { path ->
     withContext(Dispatchers.IO) {
         readMapPreviewBytes(path)?.decodeToImageBitmap()
@@ -34,7 +37,8 @@ private fun readMapPreviewBytes(path: String): ByteArray? {
         .getOrElse { if (it is CancellationException) throw it; null }
         ?.let { return it }
     if (!isCustomMapPreviewPath(path)) return null
-    return runCatching { FileHelper.openFileByPath(path)?.use { it.readBytes() } }
+    val resolvedPath = if (path.contains("MOD|")) FileHelper.convertAbstractPath(path) else path
+    return runCatching { FileHelper.openFileByPath(resolvedPath)?.use { it.readBytes() } }
         .getOrElse { if (it is CancellationException) throw it; null }
 }
 
@@ -54,14 +58,22 @@ internal fun MapPreviewImage(
     revision: Long,
     modifier: Modifier = Modifier,
     loader: MapPreviewLoader = defaultMapPreviewLoader,
+    mapPath: String? = null,
 ) {
     val palette = LocalColorScheme.current.palette
     // A reload may reuse the same path with different bytes. Reset the composition (and cancel
     // its load) for either a new path or a new map-list revision; never reuse an old preview.
-    key(path, revision, loader) {
+    key(path, mapPath, revision, loader) {
         val image by produceState<ImageBitmap?>(null) {
-            value = if (path == null) null else try {
+            val direct = if (path == null) null else try {
                 loader(path)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            value = direct ?: if (mapPath == null) null else try {
+                generateMapPreview(mapPath, revision)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -76,7 +88,7 @@ internal fun MapPreviewImage(
                 Image(
                     bitmap = bitmap,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize().testTag("preview-image:$path"),
+                    modifier = Modifier.fillMaxSize().testTag("preview-image:${path ?: mapPath ?: ""}"),
                     contentScale = ContentScale.Fit,
                 )
             }

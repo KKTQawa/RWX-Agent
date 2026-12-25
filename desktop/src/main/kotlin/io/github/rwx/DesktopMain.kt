@@ -8,19 +8,21 @@ import io.github.rwx.app.GameFramePresenter
 import io.github.rwx.app.installApp
 import com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxCliTool
 import io.github.rwx.di.coreModule
+import io.github.rwx.ui.di.uiModule
 import io.github.rwx.di.desktopModule
-import io.github.rwx.i18n.LocaleSettings
 import io.github.rwx.headless.HeadlessDesktopRunner
+import io.github.rwx.i18n.LocaleSettings
+import io.github.rwx.mod.registry.ModFrontendBridge
 import io.github.rwx.render.canvas.GameFontMetrics
-import io.github.rwx.settings.GameSettingsRepository
+import io.github.rwx.ui.settings.GameSettingsRepository
 import io.github.rwx.skia.SkiaGameSession
 import io.github.rwx.skia.SkiaGameView
-import io.github.rwx.slick.SlickFramePresenter
-import io.github.rwx.slick.SlickGameSession
 import io.github.rwx.steam.SteamBridge
+import io.github.rwx.ui.model.LoadingUiState
 import io.github.rwx.ui.AppUiState
 import io.github.rwx.ui.ColorSchemeRegistry
-import io.github.rwx.ui.host.LoadingSceneHost
+import io.github.rwx.ui.mod.UiRegistry
+import io.github.rwx.ui.viewmodel.LoadingViewModel
 import io.github.rwx.ui.model.SettingsModel
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
@@ -77,16 +79,15 @@ object DesktopMain : KoinComponent {
         if (args.any { it == "--rwx-cli" }) RwxCliTool.forceUtf8Stdio()
         configureDesktopLogging()
         val options = AppOptions.parseArgs(args, isDesktop = true)
-        configureLwjglMemoryStack()
-        System.setProperty("org.lwjgl.opengl.contextAPI", "native")
         GameEngine.isMenuBackgroundDisabled = true
         GameEngine.isNonAndroidVersion = true
         GameEngine.isDesktopInitialized = true
         GameEngine.isJavaDesktopVersion = true
         GameEngine.isPCOrIOSVersion = true
+        ModFrontendBridge.install(UiRegistry)
         InputController.b = DesktopInputHandler()
         ensureDesktopOpenAlMusicFactory()
-        GlobalContext.startKoin { modules(coreModule, desktopModule, module { single { options } }) }
+        GlobalContext.startKoin { modules(coreModule, uiModule, desktopModule, module { single { options } }) }
         val storedBackendId =
             get<PreferenceStorage>().preference(PREFERENCE_NAME).getString("desktopRenderBackend", "slick")
         val renderBackend = DesktopRenderBackend.selectedId(options.backendId, storedBackendId)
@@ -117,8 +118,8 @@ object DesktopMain : KoinComponent {
                 DesktopRenderBackend.Skia -> SwingAppHost.create(
                     fullscreen = SettingsEngine.getInstance().slick2dFullScreen,
                     shutdownRenderer = { get<SkiaGameSession>().close() },
-                    skiaGameContent = { inputEnabled ->
-                        SkiaGameView(session = get<SkiaGameSession>(), inputEnabled = inputEnabled)
+                    skiaGameContent = { inputEnabled, pointerInside ->
+                        SkiaGameView(session = get<SkiaGameSession>(), inputEnabled = inputEnabled, pointerInside = pointerInside)
                     },
                 )
 
@@ -135,7 +136,7 @@ object DesktopMain : KoinComponent {
             if (options.cuaConfig != null && java.lang.Boolean.getBoolean("rwx.cua.collectOnStart")) {
                 com.corrodinggames.rts.game.ai.custom.rwx_cua.RwxCuaCollection.armOnDesktopLaunch()
             }
-            host.closeCompletion.whenComplete { _, error ->
+            host.closed.whenComplete { _, error ->
                 if (error != null) {
                     logger.error(error) { "Desktop shutdown failed; native frame was not disposed" }
                 } else {
@@ -151,12 +152,12 @@ object DesktopMain : KoinComponent {
                 composeEnabled = true,
                 colorSchemeId = settings.selectedColorSchemeId.value,
                 overlayOpacity = settings.overlayOpacity.value,
-                loading = LoadingSceneHost(settings).snapshot(),
+                loading = LoadingUiState(),
             ))
             try {
                 val presenter: GameFramePresenter = when (renderBackend) {
                     DesktopRenderBackend.Skia -> GameFramePresenter { }
-                    DesktopRenderBackend.Slick -> SlickFramePresenter { host.presentSnapshot(get<SlickGameSession>().currentSnapshot()) }
+                    DesktopRenderBackend.Slick -> GameFramePresenter { }
                     DesktopRenderBackend.Headless -> error("Headless mode does not create a frame presenter")
                 }
                 val session = installApp(

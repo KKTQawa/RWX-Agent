@@ -31,22 +31,22 @@ class AiAutomateRulesTest {
         var visible = true
         var movement = UnitMovementType.LAND
         override fun getMovementType() = movement
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
         override fun d(target: BaseUnit?) = visible
         override fun a(i: Int, target: BaseUnit?, ignoreRange: Boolean, extra: Boolean) = true
     }
 
     private class Builder : BuilderUnit(true) {
         var visible = true
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
         override fun d(target: BaseUnit?) = visible
         override fun a(i: Int, target: BaseUnit?, ignoreRange: Boolean, extra: Boolean) = true
         override fun canRepairTarget(target: BaseUnit?) = target != null
     }
 
     private class Factory : LandFactory(true) {
-        override fun b(texture: Texture?) {} // 不加载工厂贴图。
-        override fun d(team: PlayerTeam?) = true
+        override fun setSizeFromTexture(texture: Texture?) {} // 不加载工厂贴图。
+        override fun isVisibleToTeam(team: PlayerTeam?) = true
     }
 
     /** 带 Dive/Surface 动作的假潜艇：避开真实潜艇构造时的贴图依赖。 */
@@ -63,10 +63,10 @@ class AiAutomateRulesTest {
         }
 
         override fun getMovementType() = UnitMovementType.WATER
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
         override fun d(target: BaseUnit?) = visible
         override fun a(i: Int, target: BaseUnit?, ignoreRange: Boolean, extra: Boolean) = true
-        override fun Q() = submerged
+        override fun isSubmerged() = submerged
         override fun getAvailableActions(): ArrayList<AbstractUnitAction> =
             arrayListOf(surfaceAction, diveAction)
     }
@@ -74,9 +74,9 @@ class AiAutomateRulesTest {
     /** 假炮塔：建筑标记 + 名称含 turret；射程与可攻击判断由测试直接控制。 */
     private class Turret : Artillery(true) {
         var visible = true
-        override fun r() = UnitTypeEnum.turret
+        override fun getUnitType() = UnitTypeEnum.turret
         override fun bI() = true
-        override fun d(team: PlayerTeam?) = visible
+        override fun isVisibleToTeam(team: PlayerTeam?) = visible
         override fun d(target: BaseUnit?) = visible
         override fun a(i: Int, target: BaseUnit?, ignoreRange: Boolean, extra: Boolean) = true
         override fun isWithinEngagementRange(target: BaseUnit?) = true
@@ -684,7 +684,7 @@ class AiAutomateRulesTest {
         assertTrue(turret.b(weak, true), "turret can attack the weak enemy")
         assertTrue(turret.isWithinEngagementRange(weak), "range check")
         assertTrue(turret.canEngageTargetNow(weak), "weapon check")
-        assertTrue(weak.d(own), "enemy is visible")
+        assertTrue(weak.isVisibleToTeam(own), "enemy is visible")
         advance(turret, weak, strong)
         val view = helper.show(engine, own, AiAutomateRuleId.TURRET).rules.single()
         val order = assertNotNull(firstCommand(),

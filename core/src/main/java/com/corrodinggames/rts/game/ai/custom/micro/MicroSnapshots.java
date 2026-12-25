@@ -17,7 +17,7 @@ public final class MicroSnapshots {
                     "target",w.targetUnit==null?null:w.targetUnit.objectId));
         }
         BaseUnit target=unit.attackTarget;
-        Map<String,Object> row=map("alias",aliases.get(unit.objectId),"id",unit.objectId,"team",unit.team.teamId,"type",unit.r().v(),
+        Map<String,Object> row=map("alias",aliases.get(unit.objectId),"id",unit.objectId,"team",unit.team.teamId,"type",unit.getUnitType().getUnitTypeId(),
                 "x",unit.posX,"y",unit.posY,"hp",Math.max(0,unit.currentHealth),"maxHp",unit.maxHealth,"shield",Math.max(0,unit.shield),
                 "maxShield",unit.unitEnergyMax,"alive",!unit.isDead&&!unit.isDestroyed&&unit.currentHealth>0,
                 "order",order==null?"idle":order.getCommandType().name(),"orderTarget",order==null||order.getTargetUnit()==null?null:order.getTargetUnit().objectId,

@@ -85,7 +85,7 @@ public final class Case1Duel implements MicroCase {
         if(config.mapType==2) {
             List<float[]> selfCentres=new ArrayList<>(),enemyCentres=new ArrayList<>();
             for(BaseUnit unit:BaseUnit.bE) {
-                String type=unit.r().v();
+                String type=unit.getUnitType().getUnitTypeId();
                 if(type.equals("commandCenter")&&unit.team!=null&&(unit.team.teamId==0||unit.team.teamId==1))
                     (unit.team.teamId==0?selfCentres:enemyCentres).add(new float[]{unit.posX,unit.posY});
                 else if(unit.team==null||unit.team.teamId!=0&&unit.team.teamId!=1)
@@ -159,7 +159,7 @@ public final class Case1Duel implements MicroCase {
     }
     @Override @SuppressWarnings("unchecked") public void setup(Map<String,Object> meta,GameEngine engine)throws Exception {
         for(BaseUnit unit:new ArrayList<>(BaseUnit.bE))unit.remove();
-        GameObject.dL();
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();
         for(PlayerTeam team:PlayerTeam.getSortedTeams(true))if(team instanceof AIController)((AIController)team).canBuild=true;
         GameTeam self=new GameTeam(SELF_TEAM);self.teamName="Agent";self.teamColorId=0;self.credits=0;
         AIController enemy=new AIController(ENEMY_TEAM);enemy.teamName="CASE1";enemy.teamColorId=1;enemy.credits=0;
@@ -172,12 +172,12 @@ public final class Case1Duel implements MicroCase {
             long id=((Number)spec.get("id")).longValue();engine.networkEngine.nextUnitId=id;
             UnitType type=UnitTypeEnum.getUnitTypeByName((String)spec.get("type"));
             if(type==null)throw new IllegalStateException("Case unit type is not loaded: "+spec.get("type"));
-            BaseUnit raw=type.a();if(!(raw instanceof OrderableUnit unit))throw new IllegalStateException("Case unit is not orderable");
+            BaseUnit raw=type.createUnitInstance();if(!(raw instanceof OrderableUnit unit))throw new IllegalStateException("Case unit is not orderable");
             if(unit.objectId!=id)throw new IllegalStateException("Unstable initial unit id");
             unit.setUnitTeam(((Number)spec.get("team")).intValue()==SELF_TEAM?self:enemy);
             unit.posX=((Number)spec.get("x")).floatValue();unit.posY=((Number)spec.get("y")).floatValue();
             unit.rotationSpeed=unit.team==self?0:180;unit.buildProgress=1;unit.currentHealth=unit.maxHealth;unit.shield=unit.unitEnergyMax;
-            unit.isActive=false;unit.n();PlayerTeam.c(unit);
+            unit.isActive=false;unit.initializeAfterPlacement();PlayerTeam.c(unit);
             spec.put("maxHp",unit.maxHealth);spec.put("maxShield",unit.unitEnergyMax);
             List<Map<String,Object>> weapons=new ArrayList<>();
             for(int i=0;i<unit.getTechLevel();i++)if(unit.q(i)>0)weapons.add(map("index",i,"range",unit.m(),"damage",unit.q(i),
@@ -188,7 +188,7 @@ public final class Case1Duel implements MicroCase {
         Set<Long> expected=new HashSet<>();
         for(Map<String,Object> spec:(List<Map<String,Object>>)meta.get("units"))expected.add(((Number)spec.get("id")).longValue());
         for(BaseUnit unit:new ArrayList<>(BaseUnit.bE))if(!expected.contains(unit.objectId))unit.remove();
-        GameObject.dL();engine.unitSpatialIndex.a();engine.pathfindingEngine.a(engine.tileMap,false);
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();engine.unitSpatialIndex.a();engine.pathfindingEngine.setupMapCosts(engine.tileMap, false);
         if(generated!=null&&!AiMapGraph.sameRegion(generated.ax()*20+10,generated.ay()*20+10,generated.bx()*20+10,generated.by()*20+10,UnitMovementType.LAND))
             throw new IllegalStateException("Generated spawn regions are not connected in the engine LAND path map");
     }

@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
-import java.util.Set;
 
 /* JADX INFO: loaded from: game-lib.jar:com/corrodinggames/rts/game/units/custom/logicBooleans/VariableScope.class */
 public class VariableScope {
@@ -781,7 +780,7 @@ public class VariableScope {
         if (b == -2 || b == -1) {
             return null;
         }
-        int shortValue = gameInputStream.collectionSize(gameInputStream.readShortValue());
+        short shortValue = gameInputStream.readShortValue();
         VariableScope variableScope = new VariableScope();
         for (int i = 0; i < shortValue; i++) {
             VariableName variableName = VariableName.get(gameInputStream.readUTF());
@@ -790,29 +789,6 @@ public class VariableScope {
             }
         }
         return variableScope;
-    }
-
-    /**
-     * Only typed position placeholders carry coordinates; ordinary unit refs and numbers are unchanged.
-     */
-    public static void rebaseTransferPlaceholder(BaseUnit value, float dx, float dy, Set<BaseUnit> translated) {
-        if (value instanceof DummyNonUnitWithTeam && translated.add(value)) {
-            value.posX += dx;
-            value.posY += dy;
-        }
-    }
-
-    public void rebaseTransferPositions(float dx, float dy, Set<BaseUnit> translated) {
-        for (VariableData value : this.variableData) {
-            if (value instanceof VariableDataUnit) {
-                rebaseTransferPlaceholder(((VariableDataUnit) value).unit, dx, dy, translated);
-            } else if (value instanceof VariableDataUnitArray) {
-                VariableDataUnitArray array = (VariableDataUnitArray) value;
-                for (int i = 0; i < array.size; i++) {
-                    rebaseTransferPlaceholder(array.dataArray[i], dx, dy, translated);
-                }
-            }
-        }
     }
 
     public static void writeOutUnitOrPlaceholder(GameOutputStream gameOutputStream, BaseUnit baseUnit) throws IOException {
@@ -891,7 +867,7 @@ public class VariableScope {
             float f2 = gameInputStream.readFloat();
             float f3 = gameInputStream.readFloat();
             float f4 = gameInputStream.readFloat();
-            baseUnit = DummyNonUnitWithTeam.a(gameInputStream.readOptionalPlayerTeam());
+            baseUnit = DummyNonUnitWithTeam.createForTeam(gameInputStream.readOptionalPlayerTeam());
             baseUnit.posX = f;
             baseUnit.posY = f2;
             baseUnit.posZ = f3;
@@ -922,7 +898,7 @@ public class VariableScope {
             return new VariableDataNumber(gameInputStream.readDouble());
         }
         if (returnType == LogicBoolean.ReturnType.boolArray || returnType == LogicBoolean.ReturnType.numberArray || returnType == LogicBoolean.ReturnType.unitArray) {
-            int i = gameInputStream.collectionSize(gameInputStream.readInt());
+            int i = gameInputStream.readInt();
             if (returnType == LogicBoolean.ReturnType.boolArray) {
                 VariableDataBoolArray variableDataBoolArray = new VariableDataBoolArray();
                 for (int i2 = 0; i2 < i; i2++) {
@@ -1461,8 +1437,8 @@ public class VariableScope {
         public void addWriterElements(String str, WriterFactory writerFactory) throws ConfigParseException {
             String str2;
             String str3;
-            for (String str4 : StringUtils.a(str, ",", false, false)) {
-                String[] strArrC = StringUtils.c(str4, "=");
+            for (String str4 : StringUtils.splitOutsideParens(str, ",", false, false)) {
+                String[] strArrC = StringUtils.splitAtFirstOutsideBrackets(str4, "=");
                 if (strArrC == null) {
                     str2 = str4;
                     str3 = null;
@@ -1473,7 +1449,7 @@ public class VariableScope {
                 String strSubstring = null;
                 if (Utility.containsSubstring(str2, "[")) {
                     int iIndexOf = str2.indexOf(91);
-                    int iB = StringUtils.b(str2, "]", iIndexOf);
+                    int iB = StringUtils.indexOfOutsideBrackets(str2, "]", iIndexOf);
                     if (iIndexOf == -1 || iB == -1) {
                         throw new ConfigParseException("Unexpected array[] format for: " + str2);
                     }
@@ -1534,7 +1510,7 @@ public class VariableScope {
             return null;
         }
         if (baseUnit instanceof DummyNonUnitWithTeam) {
-            DummyNonUnitWithTeam dummyNonUnitWithTeamA = DummyNonUnitWithTeam.a(baseUnit.team);
+            DummyNonUnitWithTeam dummyNonUnitWithTeamA = DummyNonUnitWithTeam.createForTeam(baseUnit.team);
             dummyNonUnitWithTeamA.posX = baseUnit.posX;
             dummyNonUnitWithTeamA.posY = baseUnit.posY;
             dummyNonUnitWithTeamA.posZ = baseUnit.posZ;

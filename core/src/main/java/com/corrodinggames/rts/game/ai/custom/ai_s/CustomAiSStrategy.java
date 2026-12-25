@@ -381,7 +381,7 @@ public final class CustomAiSStrategy implements AiStrategy {
             for (OrderableUnit candidate : units) {
                 if (candidate.objectId == pending.unitId) { unit = candidate; break; }
             }
-            if (unit == null || unit.isDead || unit.r() != pending.sourceType
+            if (unit == null || unit.isDead || unit.getUnitType() != pending.sourceType
                     || unit.getUpgradeLevel() > pending.sourceLevel) {
                 result.append("unit=").append(pending.unitId).append(" result=finished or lost; ");
                 it.remove();
@@ -436,7 +436,7 @@ public final class CustomAiSStrategy implements AiStrategy {
 
         private UpgradeTarget(OrderableUnit unit, UnitType targetType) {
             this.unitId = unit.objectId;
-            this.sourceType = unit.r();
+            this.sourceType = unit.getUnitType();
             this.sourceLevel = unit.getUpgradeLevel();
             this.targetType = targetType;
             this.defaultAction = targetType == null;

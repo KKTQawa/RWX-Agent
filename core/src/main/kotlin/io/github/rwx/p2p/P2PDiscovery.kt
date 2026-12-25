@@ -5,7 +5,9 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.net.URLEncoder
 
 enum class P2PDiscoverySource(val id: String) {
     MDNS("mdns"),
@@ -20,19 +22,28 @@ data class P2PDiscoveryResult(
     val receivedAtMs: Long = System.currentTimeMillis()
 )
 
+class ServiceRoomFetch(
+    val results: List<P2PDiscoveryResult>,
+    val succeededUrls: Set<String>,
+)
+
 class P2PServiceDiscoveryProvider(
     private val config: P2PConfig.ServiceDiscoveryConfig,
 ) {
-    fun fetchRooms(): List<P2PDiscoveryResult> {
-        if (!config.enable || config.urls.isEmpty()) return emptyList()
+    fun fetchRooms(): ServiceRoomFetch {
+        if (!config.enable || config.urls.isEmpty()) return ServiceRoomFetch(emptyList(), emptySet())
         val results = mutableListOf<P2PDiscoveryResult>()
+        val succeeded = linkedSetOf<String>()
         for (url in config.urls) {
-            results += fetchRooms(url)
+            fetchRooms(url)?.let {
+                succeeded += url
+                results += it
+            }
         }
-        return results
+        return ServiceRoomFetch(results, succeeded)
     }
 
-    private fun fetchRooms(url: String): List<P2PDiscoveryResult> {
+    private fun fetchRooms(url: String): List<P2PDiscoveryResult>? {
         return runCatching {
             val bytes = fetchBytes(url)
             val rooms = parseRooms(bytes)
@@ -49,24 +60,12 @@ class P2PServiceDiscoveryProvider(
                 .toList()
         }.onFailure { e ->
             logger.warn(e) { "Lobby service discovery failed: $url - ${e.message}" }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     fun fetchCapabilities(baseUrl: String): io.github.rwx.p2p.transfer.SignalingCapabilities {
         val bytes = fetchSignalBytes(normalizeRoomsUrl(baseUrl).removeSuffix("/rooms") + "/capabilities")
         return P2PJson.decodeFromString(io.github.rwx.p2p.transfer.SignalingCapabilities.serializer(), bytes.toString(Charsets.UTF_8))
-    }
-
-    fun fetchSignals(baseUrl: String, roomId: String, sinceSeq: Long, toClientId: String): List<SignalEnvelope> {
-        if (!config.enable) return emptyList()
-        val limit = config.signalMaxEnvelopes.coerceIn(1, 200)
-        val url = buildSignalUrl(baseUrl, roomId) + "?sinceSeq=$sinceSeq&limit=$limit&to=" +
-            java.net.URLEncoder.encode(toClientId, "UTF-8")
-        val bytes = fetchSignalBytes(url)
-        return P2PJson.decodeFromString(
-            kotlinx.serialization.builtins.ListSerializer(SignalEnvelope.serializer()),
-            bytes.toString(Charsets.UTF_8),
-        ).sortedBy { it.seq }.take(limit)
     }
 
     private fun fetchSignalBytes(url: String): ByteArray {
@@ -213,6 +212,21 @@ private fun normalizeRoomsUrl(url: String): String {
 private fun buildSignalUrl(baseUrl: String, roomId: String): String {
     require(roomId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "Invalid signal room ID" }
     return "${normalizeRoomsUrl(baseUrl)}/$roomId/signals"
+}
+
+internal fun buildSignalWebSocketUrl(
+    baseUrl: String,
+    roomId: String,
+    toClientId: String,
+    sinceSeq: Long,
+): String {
+    val signalUrl = buildSignalUrl(baseUrl, roomId)
+    val websocketUrl = when {
+        signalUrl.startsWith("https://") -> "wss://" + signalUrl.removePrefix("https://")
+        signalUrl.startsWith("http://") -> "ws://" + signalUrl.removePrefix("http://")
+        else -> throw IllegalArgumentException("Unsupported lobby service URL: $baseUrl")
+    }
+    return "$websocketUrl?to=${URLEncoder.encode(toClientId, "UTF-8")}&sinceSeq=$sinceSeq"
 }
 
 private fun readBytesLimited(input: InputStream, maxBytes: Int): ByteArray {

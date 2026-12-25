@@ -28,7 +28,7 @@ import io.github.rwx.geometry.Point;
 import io.github.rwx.geometry.PointF;
 import io.github.rwx.geometry.Rect;
 import io.github.rwx.geometry.RectF;
-import io.github.rwx.render.frame.GameCanvasBlendMode;
+import io.github.rwx.render.canvas.CanvasBlendMode;
 import io.github.rwx.render.canvas.Paint;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -323,7 +323,7 @@ public final class TileMap {
         fogAtlasDebugGreenStrokePaint.a(Paint.Style.STROKE);
         fogAtlasDebugGreenStrokePaint.a(1.0f);
         fogAtlasDebugRedStrokePaintAlt.a(150, 255, 0, 0);
-        long jA = PerformanceProfiler.a();
+        long jA = PerformanceProfiler.getCurrentTimeNanos();
         Texture textureA = graphicsEngine.a(R.drawable.fog_smooth);
         fogSmoothAtlasTexture = graphicsEngine.b(((20 + 2) * 16) + 1, ((20 + 2) * 16) + 1, true);
         fogSmoothAtlasTexture.requireOrderedAlpha();
@@ -375,7 +375,7 @@ public final class TileMap {
         graphicsEngineB.q();
         textureB.o();
         textureA.o();
-        PerformanceProfiler.a("smoothFog load took:", jA);
+        PerformanceProfiler.logElapsedTime("smoothFog load took:", jA);
         initSoftFogFading();
         fogTileAtlasCacheFullScale = new TileAtlasCache(1.0f, false, graphicsEngine);
         fogTileAtlasCacheFullScale.initializeAtlasTexture();
@@ -740,7 +740,7 @@ public final class TileMap {
         this.placementInvalidFillPaint = new GamePaint();
         this.placementInvalidFillPaint.a(155, 175, 0, 0);
         this.clearXferPaint = new GamePaint();
-        this.clearXferPaint.a(GameCanvasBlendMode.Clear);
+        this.clearXferPaint.a(CanvasBlendMode.Clear);
     }
 
     /* JADX INFO: renamed from: a */
@@ -979,10 +979,10 @@ public final class TileMap {
         elementCreateElement.setAttribute("name", "UnitObjects");
         for (BaseUnit baseUnit : BaseUnit.getGlobalUnitList()) {
             if ((baseUnit instanceof BaseUnit) && (!(baseUnit instanceof Tree) || !((Tree) baseUnit).isActive)) {
-                if (!baseUnit.isDead && !baseUnit.u()) {
+                if (!baseUnit.isDead && !baseUnit.isExcludedFromUnitLogic()) {
                     AttachmentSlotDefinition attachmentSlotDefinitionDn = baseUnit.dn();
                     if (baseUnit.parentEntity != null && attachmentSlotDefinitionDn != null) {
-                        if (!attachmentSlotDefinitionDn.D) {
+                        if (!attachmentSlotDefinitionDn.addTransportedUnits) {
                         }
                     } else {
                         Element elementCreateElement2 = document.createElement("object");
@@ -990,7 +990,7 @@ public final class TileMap {
                         if (20 < baseUnit.radius) {
                             i4 = (int) baseUnit.radius;
                         }
-                        elementCreateElement2.setAttribute("name", baseUnit.r().getUnitTypeDescriptionShort() + " (t:" + baseUnit.team.teamId + ")");
+                        elementCreateElement2.setAttribute("name", baseUnit.getUnitType().getUnitTypeDescriptionShort() + " (t:" + baseUnit.team.teamId + ")");
                         elementCreateElement2.setAttribute("x", VariableScope.nullOrMissingString + (baseUnit.posX - (i4 / 2)));
                         elementCreateElement2.setAttribute("y", VariableScope.nullOrMissingString + (baseUnit.posY - (i4 / 2)));
                         elementCreateElement2.setAttribute("width", VariableScope.nullOrMissingString + i4);
@@ -1001,14 +1001,14 @@ public final class TileMap {
                             f = baseUnit.rotationSpeed + 90.0f;
                         }
                         elementCreateElement2.setAttribute("rotation", VariableScope.nullOrMissingString + f);
-                        Integer numIsTileVisibleForTeam = findTileIdForUnitType(baseUnit.r());
+                        Integer numIsTileVisibleForTeam = findTileIdForUnitType(baseUnit.getUnitType());
                         if (numIsTileVisibleForTeam != null) {
                             elementCreateElement2.setAttribute("gid", VariableScope.nullOrMissingString + numIsTileVisibleForTeam);
                         }
                         Element elementCreateElement3 = document.createElement("properties");
                         Element elementCreateElement4 = document.createElement("property");
                         elementCreateElement4.setAttribute("name", "unit");
-                        elementCreateElement4.setAttribute("value", baseUnit.r().getUnitTypeDescriptionShort());
+                        elementCreateElement4.setAttribute("value", baseUnit.getUnitType().getUnitTypeDescriptionShort());
                         elementCreateElement3.appendChild(elementCreateElement4);
                         Element elementCreateElement5 = document.createElement("property");
                         elementCreateElement5.setAttribute("name", "team");
@@ -1304,7 +1304,7 @@ public final class TileMap {
                 GameEngine.logColored("Map type: " + str);
             }
             gameEngine.missionEngine = new MissionEngine();
-            gameEngine.missionEngine.a(z);
+            gameEngine.missionEngine.loadMap(z);
             // Evaluation-only run-level override; without --win-condition this is a no-op.
             com.corrodinggames.rts.gameFramework.mission.RwxWinCondition.apply(gameEngine.missionEngine);
             if (description != null && !VariableScope.nullOrMissingString.equals(description)) {
@@ -1364,10 +1364,10 @@ public final class TileMap {
         GameEngine gameEngine = GameEngine.getInstance();
         TileMap tileMap = gameEngine.tileMap;
         UnitType unitType = gameEngine.gameUI.currentAction.getUnitType();
-        UnitMovementType unitMovementTypeO = unitType.o();
+        UnitMovementType unitMovementTypeO = unitType.getMovementType();
         for (int i8 = i; i8 <= i3; i8++) {
             for (int i9 = i2; i9 <= i4; i9++) {
-                boolean zA = BaseBuilding.a(orderableUnit, unitType, unitMovementTypeO, i8, i9, i7);
+                boolean zA = BaseBuilding.canPlaceBuildingAtTile(orderableUnit, unitType, unitMovementTypeO, i8, i9, i7);
                 int i10 = (i8 * tileMap.tileWorldSizeX) - i5;
                 int i11 = (i9 * tileMap.tileWorldSizeY) - i6;
                 this.tempTileRect.a(i10, i11, (i10 + tileMap.tileWorldSizeX) - 1, (i11 + tileMap.tileWorldSizeY) - 1);
@@ -1472,14 +1472,15 @@ public final class TileMap {
     /* JADX INFO: renamed from: a */
     public Integer findTileIdForUnitType(UnitType unitType) {
         String unitTypeDescriptionShort = unitType.getUnitTypeDescriptionShort();
-        Integer numC = c("unit", unitTypeDescriptionShort);
+        Integer numC = findTileIdByProperty("unit", unitTypeDescriptionShort);
         if (numC == null) {
-            numC = c("customUnit", unitTypeDescriptionShort);
+            numC = findTileIdByProperty("customUnit", unitTypeDescriptionShort);
         }
         return numC;
     }
 
-    public Integer c(String str, String str2) {
+    /* JADX INFO: renamed from: c */
+    public Integer findTileIdByProperty(String str, String str2) {
         for (int i = 0; i < this.tilesets.size(); i++) {
             Integer numFindTileIdByProperty = ((Tileset) this.tilesets.get(i)).findTileIdByProperty(str, str2);
             if (numFindTileIdByProperty != null) {
@@ -1516,11 +1517,11 @@ public final class TileMap {
         if (this.fogEnabled) {
             long jA = 0;
             if (fogProfilingEnabled) {
-                jA = PerformanceProfiler.a();
+                jA = PerformanceProfiler.getCurrentTimeNanos();
             }
             boolean z2 = true;
             boolean z3 = playerTeam.isTeamVictory;
-            if (!gameEngine.isInNetworkOrReplay() && (missionEngine = gameEngine.missionEngine) != null && !missionEngine.a() && !missionEngine.b()) {
+            if (!gameEngine.isInNetworkOrReplay() && (missionEngine = gameEngine.missionEngine) != null && !missionEngine.isSkirmish() && !missionEngine.shareFogWithAllies()) {
                 z2 = false;
             }
             if (!z2) {
@@ -1534,7 +1535,7 @@ public final class TileMap {
                 }
             }
             if (fogProfilingEnabled) {
-                this.fogUpdateTimeAccumulated += PerformanceProfiler.a() - jA;
+                this.fogUpdateTimeAccumulated += PerformanceProfiler.getCurrentTimeNanos() - jA;
             }
         }
     }
@@ -1728,11 +1729,11 @@ public final class TileMap {
             if (this.fogProfilingSecondsAccumulator > 60.0f) {
                 this.fogProfilingSecondsAccumulator = 0.0f;
                 if (this.fogUpdateTimeAccumulated > 0) {
-                    GameEngine.log("seeThoughFogOfWarTimes: " + PerformanceProfiler.b(this.fogUpdateTimeAccumulated));
+                    GameEngine.log("seeThoughFogOfWarTimes: " + PerformanceProfiler.formatNanosAsMillis(this.fogUpdateTimeAccumulated));
                     this.fogUpdateTimeAccumulated = 0L;
                 }
                 if (this.fogUpdateTimeAccumulated < 0) {
-                    GameEngine.log("seeThoughFogOfWarTimes negative: " + PerformanceProfiler.b(this.fogUpdateTimeAccumulated));
+                    GameEngine.log("seeThoughFogOfWarTimes negative: " + PerformanceProfiler.formatNanosAsMillis(this.fogUpdateTimeAccumulated));
                     this.fogUpdateTimeAccumulated = 0L;
                 }
             }
@@ -1742,7 +1743,7 @@ public final class TileMap {
             this.fogMaintenanceElapsedSeconds += f;
             if (this.fogMaintenanceElapsedSeconds > 260.0f) {
                 this.fogMaintenanceElapsedSeconds = 0.0f;
-                GameObject[] gameObjectArrA = BaseUnit.fastGameObjectList.a();
+                GameObject[] gameObjectArrA = BaseUnit.fastGameObjectList.getElements();
                 int size = GameObject.fastGameObjectList.size();
                 boolean z = false;
                 for (int i = 0; i < PlayerTeam.TEAM_NEUTRAL; i++) {

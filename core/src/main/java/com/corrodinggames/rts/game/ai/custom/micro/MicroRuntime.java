@@ -251,10 +251,10 @@ public final class MicroRuntime {
     }
     @SuppressWarnings("unchecked") private static void bindUnits(Map<String,Object> metadata,Map<Long,OrderableUnit> units,Map<Long,String> aliases) {
         for(Map<String,Object> row:(List<Map<String,Object>>)metadata.get("units")) {
-            long id=((Number)row.get("id")).longValue();BaseUnit u=GameObject.a(id,true);
-            if(!(u instanceof OrderableUnit unit)||!unit.r().v().equals(row.get("type")))
+            long id=((Number)row.get("id")).longValue();BaseUnit u=GameObject.getUnitById(id, true);
+            if(!(u instanceof OrderableUnit unit)||!unit.getUnitType().getUnitTypeId().equals(row.get("type")))
                 throw new IllegalStateException("Replay initial unit does not match meta: id="+id+" expected="+row.get("type")
-                    +" actual="+(u==null?"missing":u.r().v()));
+                    +" actual="+(u==null?"missing":u.getUnitType().getUnitTypeId()));
             units.put(id,unit);aliases.put(id,(String)row.get("alias"));
         }
     }

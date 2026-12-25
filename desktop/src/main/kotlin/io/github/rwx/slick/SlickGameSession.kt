@@ -5,12 +5,12 @@ import com.corrodinggames.rts.gameFramework.PlatformCallbacks
 import com.corrodinggames.rts.gameFramework.graphics.GraphicsEngine
 import io.github.rwx.DesktopRenderBackend
 import io.github.rwx.PlatformStorage
+import io.github.rwx.geometry.Viewport
 import io.github.rwx.logger
 import io.github.rwx.platform.CoreGameView
 import io.github.rwx.render.RenderBackend
-import io.github.rwx.render.frame.*
 import io.github.rwx.session.*
-import io.github.rwx.ui.CoreUiEventQueue
+import io.github.rwx.session.SessionEventQueue
 import java.awt.Canvas
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -39,6 +39,8 @@ class SlickGameSession(
     private val engineStartupWaiters = AtomicReference(CompletableFuture<Unit>())
     @Volatile
     private var game: SlickGame? = null
+    override val inputCoordinateScale: Float
+        get() = 1f / (game?.gameScale ?: 1f)
     @Volatile
     private var container: EmbeddedSlickGameContainer? = null
     @Volatile
@@ -47,10 +49,8 @@ class SlickGameSession(
     fun activeGame(): SlickGame? = if (running.get()) game else null
 
     @Volatile
-    private var lastSlickViewport: GameViewport = GameViewport(1280, 720)
+    private var lastSlickViewport: Viewport = Viewport(1280, 720)
 
-    private val frameSnapshotState =
-        AtomicReference<SlickFrameSnapshot?>(null)
     @Volatile
     private var rendererStartupError: Throwable? = null
 
@@ -63,13 +63,6 @@ class SlickGameSession(
     init {
         SlickCanvasHost.setResizeController(::resizeFromCanvasHost)
         SlickCanvasHost.setRendererShutdown(::stopRendererAndWait)
-        configureRendererProfile(
-            GameSessionRendererProfile(
-                usesFrameCommandRendering = false,
-                canStartNewSessionInPlace = true,
-                usesNativeSurfaceForResumeBackground = true,
-            )
-        )
         if (registerShutdownHook) {
             Runtime.getRuntime().addShutdownHook(
                 Thread({
@@ -82,7 +75,7 @@ class SlickGameSession(
     fun start(
         canvas: Canvas,
         request: SlickSessionRequest,
-        viewport: GameViewport,
+        viewport: Viewport,
         visible: Boolean,
         pausedBackground: Boolean,
     ): SlickGame {
@@ -201,7 +194,6 @@ class SlickGameSession(
             onLoadingStatus = ::handleLoadingStatus,
         )
     private fun configureLwjgl2Natives() {
-        System.setProperty("org.lwjgl.opengl.contextAPI", "native")
         val nativesDir = System.getProperty("rwx.slick.nativesDir")
             ?: System.getenv("RWX_SLICK_NATIVES_DIR")
             ?: return
@@ -232,7 +224,7 @@ class SlickGameSession(
         }
     }
     override fun ensureRendererEngine(
-        viewport: GameViewport,
+        viewport: Viewport,
         graphicsEngine: GraphicsEngine,
         view: CoreGameView,
         platformCallbacks: PlatformCallbacks?,
@@ -248,7 +240,7 @@ class SlickGameSession(
             signalEngineStartup()
         }.getOrThrow()
 
-    override fun prepareMapAsync(mapPath: String?, viewport: GameViewport) {
+    override fun prepareMapAsync(mapPath: String?, viewport: Viewport) {
         val requestedMapPath = mapPath?.takeIf { it.isNotBlank() } ?: return
         if (isMapLoaded(requestedMapPath)) return
         beginRendererMapPreparation(requestedMapPath)
@@ -259,7 +251,7 @@ class SlickGameSession(
         startSlickGameIfNeeded()
     }
 
-    override fun prepareSavedGameAsync(saveName: String, viewport: GameViewport) {
+    override fun prepareSavedGameAsync(saveName: String, viewport: Viewport) {
         val requestedSaveName = saveName.takeIf { it.isNotBlank() } ?: return
         if (isMapLoaded(requestedSaveName)) return
         beginRendererMapPreparation(requestedSaveName)
@@ -270,21 +262,7 @@ class SlickGameSession(
         startSlickGameIfNeeded()
     }
 
-    override fun prepareMapSnapshotAsync(snapshot: MapSnapshot, viewport: GameViewport) {
-        if (isMapLoaded(snapshot.mapPath)) return
-        beginRendererMapPreparation(
-            mapPath = snapshot.mapPath,
-            mapSnapshot = snapshot,
-            battleRoomConfig = snapshot.battleRoomConfig,
-        )
-        prepareRendererRequest(
-            viewport,
-            SlickSessionRequest.MapSnapshotRequest(snapshot),
-        )
-        startSlickGameIfNeeded()
-    }
-
-    override fun prepareBattleRoomAsync(config: BattleRoomLaunchConfig, viewport: GameViewport) {
+    override fun prepareBattleRoomAsync(config: BattleRoomLaunchConfig, viewport: Viewport) {
         val requestedMapPath = config.room.mapPath.takeIf { it.isNotBlank() } ?: return
         if (isMapLoaded(requestedMapPath) && activeRendererBattleRoomConfig() == config) return
         beginRendererMapPreparation(
@@ -299,32 +277,23 @@ class SlickGameSession(
     }
 
    override fun updateFrame(
-        viewport: GameViewport,
-        deltaSeconds: Float,
-        drainVisibleLayerBuffers: Boolean,
-    ): GameFrame {
+       viewport: Viewport,
+       deltaSeconds: Float,
+       drainVisibleLayerBuffers: Boolean,
+   ) {
        lastSlickViewport = normalizedViewport(viewport)
        lastViewport = lastSlickViewport
        syncRequestedMapFromSession()
         startSlickGameIfNeeded()
-        pollSlickFrameSnapshot()
         activeGame()?.let(textInputBridge::poll)
-        return currentFrame()
     }
 
-    // Pixels belong to Slick, not to a cross-renderer texture registry.
-    internal fun currentSnapshot(): SlickFrameSnapshot? = activeGame()?.currentFrameSnapshot() ?: frameSnapshotState.get()
-
-    override fun currentFrame(): GameFrame = emptyFrameFor(lastSlickViewport)
-
-    override fun loadPendingMapNow(): GameFrame {
+    override fun loadPendingMapNow() {
         syncRequestedMapFromSession()
         startSlickGameIfNeeded()
-        pollSlickFrameSnapshot()
-        return currentFrame()
     }
 
-    protected override fun ensureStarted(viewport: GameViewport): GameEngine {
+    protected override fun ensureStarted(viewport: Viewport): GameEngine {
         synchronized(gameLock) {
             activeEngineLocked()?.let { return it }
         }
@@ -378,21 +347,37 @@ class SlickGameSession(
         }
     }
 
-    protected override fun applyViewport(engine: GameEngine, viewport: GameViewport) {
+    protected override fun applyViewport(engine: GameEngine, viewport: Viewport) {
         val requestedViewport = normalizedViewport(viewport)
         lastSlickViewport = requestedViewport
         lastViewport = requestedViewport
         val activeGame = activeGame()
-        val (gameWidth, gameHeight) = slickGameLogicalSize(requestedViewport)
+        val [gameWidth, gameHeight] = slickGameLogicalSize(requestedViewport)
         activeGame?.requestSize(
             gameWidth.coerceAtLeast(320),
             gameHeight.coerceAtLeast(240),
         )
     }
 
+
     override fun discardRunningGame() {
+        val activeGame = routedEngineCommandTarget()
+        if (activeGame == null) {
+            discardGameState()
+        } else {
+            check(activeGame.awaitEngineCommand("discard running game", ENGINE_COMMAND_TIMEOUT_MILLIS) {
+                discardGameState()
+                true
+            } == true) { "Unable to discard game on the Slick render thread" }
+        }
+    }
+
+    private fun discardGameState() {
+        requestState.clearRequest()
+        activeGame()?.clearRunningGameState()
         super.discardRunningGame()
-        stopRenderer()
+        pausedBackground = false
+        loadingStatusTracker.reset()
     }
 
     override fun finishNetworkRound() {
@@ -457,23 +442,11 @@ class SlickGameSession(
     }
 
 
-    private fun stopRenderer() {
-        requestState.clearRequest()
-        rendererStartupError = IllegalStateException("Slick renderer stopped before startup completed")
-        gameVisible = false
-        pausedBackground = false
-        clearFrameSnapshot()
-        markRendererSurfaceStopped()
-        stop()
-        signalEngineStartup()
-    }
-
     fun stopRendererAndWait(timeoutMillis: Long = RENDER_THREAD_JOIN_TIMEOUT_MILLIS) {
         requestState.clearRequest()
         rendererStartupError = IllegalStateException("Slick renderer stopped before startup completed")
         gameVisible = false
         pausedBackground = false
-        clearFrameSnapshot()
         markRendererSurfaceStopped()
         signalEngineStartup()
         stopAndWait(timeoutMillis)
@@ -481,11 +454,10 @@ class SlickGameSession(
 
     override fun setGameVisible(
         visible: Boolean,
-        viewport: GameViewport,
+        viewport: Viewport,
         uiOverlay: Boolean,
         pausedBackground: Boolean,
     ) {
-        val shouldCaptureExitFrame = gameVisible && !visible
         lastSlickViewport = normalizedViewport(viewport)
         lastViewport = lastSlickViewport
         gameVisible = visible
@@ -493,16 +465,6 @@ class SlickGameSession(
         syncRequestedMapFromSession()
         val activeGame = activeGame()
 
-        if (shouldCaptureExitFrame && pausedBackground) {
-            // Prime the pending snapshot with a world-only render. The regular game loop must
-            // remain stopped while a paused/resume background is captured.
-            activeGame?.setGameVisible(true, pausedBackground = true)
-        }
-        if (shouldCaptureExitFrame) {
-            activeGame?.requestFrameSnapshot(EXIT_FRAME_SNAPSHOT_TIMEOUT_MILLIS)?.let { snapshot ->
-                updateFrameSnapshot(snapshot)
-            }
-        }
         SlickCanvasHost.setGameVisible(visible, uiOverlay)
         activeGame?.setGameVisible(visible, pausedBackground)
         if (visible && !uiOverlay) {
@@ -519,29 +481,27 @@ class SlickGameSession(
         isDown: Boolean,
         pointerId: Int,
     ) {
-        if (linkedInputBlocked) return
         activeGame()?.submitOverlayPointer(screenX, screenY, isDown, pointerId)
     }
 
     override fun movePointer(screenX: Float, screenY: Float) {
-        if (linkedInputBlocked) return
         activeGame()?.moveOverlayPointer(screenX, screenY)
     }
 
     override fun submitMouseWheel(amount: Int) {
-        if (!linkedInputBlocked && amount != 0) activeGame()?.submitOverlayMouseWheel(amount)
+        if (amount != 0) activeGame()?.submitOverlayMouseWheel(amount)
     }
 
     override fun clearInputState() {
         activeGame()?.clearPendingViewInput()
     }
 
-    override fun adoptStartedGameFromEngine(viewport: GameViewport): Boolean {
+    override fun adoptStartedGameFromEngine(viewport: Viewport): Boolean {
         val mapPath = synchronized(gameLock) {
             val engine = activeEngineLocked() ?: return@synchronized null
             val networkEngine = engine.networkEngine ?: return@synchronized null
             if (!networkEngine.hasActiveStartedGameConnection()) return@synchronized null
-            linkedViewedMapPath ?: networkEngine.selectedMapPath?.takeIf { it.isNotBlank() }
+            networkEngine.selectedMapPath?.takeIf { it.isNotBlank() }
                 ?: engine.currentMapPath?.takeIf { it.isNotBlank() }
         } ?: return false
         val normalizedViewport = normalizedViewport(viewport)
@@ -554,14 +514,13 @@ class SlickGameSession(
         lastSlickViewport = normalizedViewport
         lastViewport = normalizedViewport
         requestState.replace(SlickSessionRequest.StartedGame(mapPath))
-        clearFrameSnapshot()
         beginRendererStartedGamePreparation(mapPath)
         logger.info { "Adopting started battle room in embedded Slick renderer: $mapPath" }
         startSlickGameIfNeeded()
         return true
     }
 
-    override fun prepareMenuBackgroundAsync(viewport: GameViewport) {
+    override fun prepareMenuBackgroundAsync(viewport: Viewport) {
         if (requestState.desired is SlickSessionRequest.Replay) {
             return
         }
@@ -575,7 +534,7 @@ class SlickGameSession(
 
     override fun isMenuBackgroundActive(): Boolean = loadState.menuBackgroundActive
 
-    override fun prepareReplayAsync(replayName: String, viewport: GameViewport) {
+    override fun prepareReplayAsync(replayName: String, viewport: Viewport) {
         val requestedReplayName = replayName.takeIf { it.isNotBlank() } ?: return
         prepareRendererRequest(
             viewport,
@@ -586,7 +545,7 @@ class SlickGameSession(
     }
 
     private fun prepareRendererRequest(
-        viewport: GameViewport,
+        viewport: Viewport,
         request: SlickSessionRequest,
     ) {
         val requestedViewport = normalizedViewport(viewport)
@@ -595,7 +554,6 @@ class SlickGameSession(
         requestState.replace(request)
         rendererStartupError = null
         loadingStatusTracker.reset()
-        clearFrameSnapshot()
     }
 
     private fun signalEngineStartup() {
@@ -606,9 +564,9 @@ class SlickGameSession(
         if (width <= 0 || height <= 0) return
         val device = SlickCanvasHost.gameCanvas()?.deviceSizeFor(width, height)
         lastSlickViewport = if (device != null) {
-            GameViewport(device.width, device.height)
+            Viewport(device.width, device.height)
         } else {
-            GameViewport(width, height)
+            Viewport(width, height)
         }
         lastViewport = lastSlickViewport
         val activeGame = activeGame()
@@ -617,10 +575,9 @@ class SlickGameSession(
 
     private fun syncRequestedMapFromSession() {
         val preparation = rendererPreparationSnapshot()
-        val pendingMapSnapshot = preparation.mapSnapshot
         val pendingBattleRoomConfig = preparation.battleRoomConfig
         val pendingMapPath = preparation.mapPath
-        if (pendingMapSnapshot == null && pendingMapPath == null) {
+        if (pendingMapPath == null) {
             val desired = requestState.desired
             val preservesStandaloneRequest = desired is SlickSessionRequest.MenuBackground ||
                     desired is SlickSessionRequest.Replay ||
@@ -635,25 +592,14 @@ class SlickGameSession(
             requestState.synchronize(SlickSessionRequest.Map(activeMapPath))
             return
         }
-        val sessionMapPath = pendingMapSnapshot?.mapPath
-            ?: pendingMapPath
-            ?: return
         val desiredRequest = requestState.desired
         val request = when {
-            pendingMapSnapshot != null -> SlickSessionRequest.MapSnapshotRequest(pendingMapSnapshot)
             pendingBattleRoomConfig != null -> SlickSessionRequest.BattleRoom(pendingBattleRoomConfig)
             desiredRequest is SlickSessionRequest.SavedGame &&
-                    desiredRequest.saveName == sessionMapPath -> desiredRequest
-            else -> SlickSessionRequest.Map(sessionMapPath)
+                    desiredRequest.saveName == pendingMapPath -> desiredRequest
+            else -> SlickSessionRequest.Map(pendingMapPath)
         }
-        if (requestState.synchronize(request)) {
-            clearFrameSnapshot()
-        }
-    }
-
-    private fun pollSlickFrameSnapshot() {
-        val snapshot = activeGame()?.currentFrameSnapshot() ?: return
-        updateFrameSnapshot(snapshot)
+        requestState.synchronize(request)
     }
 
     private fun startSlickGameIfNeeded() {
@@ -668,7 +614,7 @@ class SlickGameSession(
             null
         }
         if (existingGame != null) {
-            val (gameWidth, gameHeight) = slickGameLogicalSize(viewport)
+            val [gameWidth, gameHeight] = slickGameLogicalSize(viewport)
             existingGame.requestSize(gameWidth.coerceAtLeast(320), gameHeight.coerceAtLeast(240))
             requestToDispatch?.let(existingGame::submit)
             return
@@ -704,13 +650,12 @@ class SlickGameSession(
         val viewport = lastSlickViewport
         if (menuBackgroundReady) {
             markRendererMenuBackgroundReady()
-            CoreUiEventQueue.requestMenuBackgroundReady()
+            SessionEventQueue.requestMenuBackgroundReady()
             logger.info { "Embedded Slick menu background ready: $mapPath" }
             return
         }
         markRendererMapReady(mapPath, viewport)
         logger.info { "Embedded Slick map ready: $mapPath" }
-        println("RWX_SLICK_MAP_READY:$mapPath")
         System.out.flush()
     }
 
@@ -746,7 +691,7 @@ class SlickGameSession(
         }
     }
 
-    private fun normalizedViewport(viewport: GameViewport): GameViewport {
+    private fun normalizedViewport(viewport: Viewport): Viewport {
         if (viewport.width > 0 && viewport.height > 0) {
             return viewport
         }
@@ -754,15 +699,15 @@ class SlickGameSession(
         val canvas = SlickCanvasHost.gameCanvas()
         if (canvas != null && logical != null) {
             val device = canvas.deviceSizeFor(logical.width, logical.height)
-            return GameViewport(device.width, device.height)
+            return Viewport(device.width, device.height)
         }
-        return GameViewport(
+        return Viewport(
             width = viewport.width.takeIf { it > 0 } ?: 1280,
             height = viewport.height.takeIf { it > 0 } ?: 720,
         )
     }
 
-    private fun slickGameLogicalSize(deviceViewport: GameViewport): Pair<Int, Int> {
+    private fun slickGameLogicalSize(deviceViewport: Viewport): Pair<Int, Int> {
         val logical = SlickCanvasHost.gameCanvasSize()?.takeIf { it.width > 0 && it.height > 0 }
         if (logical != null) {
             return logical.width to logical.height
@@ -770,14 +715,6 @@ class SlickGameSession(
         return deviceViewport.width to deviceViewport.height
     }
 
-    private fun updateFrameSnapshot(snapshot: SlickFrameSnapshot) {
-        if (snapshot.width <= 0 || snapshot.height <= 0 || snapshot.pixels.size < snapshot.width * snapshot.height) return
-        frameSnapshotState.set(snapshot)
-    }
-
-    private fun clearFrameSnapshot() {
-        frameSnapshotState.set(null)
-    }
     companion object{
         const val RENDER_THREAD_NAME = "RWX-slick-embedded"
         const val CANVAS_DISPLAY_TIMEOUT_NANOS = 5_000_000_000L
@@ -788,14 +725,9 @@ class SlickGameSession(
 
 private const val MENU_BACKGROUND_REQUEST = "<menu-background>"
 private const val ENGINE_COMMAND_TIMEOUT_MILLIS = 2_000L
-private const val EXIT_FRAME_SNAPSHOT_TIMEOUT_MILLIS = 150L
 private const val RENDER_THREAD_JOIN_TIMEOUT_MILLIS = 2_000L
 private const val SLICK_CANVAS_INSTALL_TIMEOUT_MILLIS = 15_000L
 private const val SLICK_ENGINE_INITIALIZATION_TIMEOUT_MILLIS = 60_000L
 private const val SLICK_ENGINE_START_POLL_MILLIS = 50L
 private fun deadlineAfterMillis(timeoutMillis: Long): Long =
     System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
-
-
-private fun emptyFrameFor(viewport: GameViewport): GameFrame =
-    GameFrame(viewport, emptyList())

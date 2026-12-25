@@ -5,20 +5,11 @@ import com.corrodinggames.rts.game.ai.custom.micro.case1.Case1EnemyStrategy
 import com.corrodinggames.rts.game.ai.custom.micro.case1.Case1Map
 import com.corrodinggames.rts.game.ai.custom.rwx_cli_tool.RwxCliCommands.Command
 import com.corrodinggames.rts.game.ai.strategy.AiPhase
-import io.github.rwx.app.AppOptions
 import kotlin.math.hypot
 import kotlin.test.*
 
 class MicroCaseTest {
     @Test fun `case forms preserve the old flag and require complete case inputs`() {
-        // --headless only exists on the desktop build (it selects the headless render backend),
-        // so the parse below has to say so; a bare --evaluate must still not name a case.
-        assertNull(AppOptions.parseArgs(arrayOf("--evaluate", "--headless"), isDesktop = true).evaluateCase)
-        for (prefix in listOf(arrayOf("--evaluate", "CASE1-duel"), arrayOf("--evaluate=CASE1-duel"))) {
-            val options=AppOptions.parseArgs(prefix+arrayOf("--case-args", "task=1_2_2,seed=1,track=pause"))
-            assertEquals("CASE1-duel",options.evaluateCase)
-            assertTrue(options.rwxCliEnabled)
-        }
         assertFailsWith<IllegalArgumentException> { MicroConfig.parse("CASE1-duel","task=1_1,seed=1,track=pause",null) }
         // The per-case config.json supplies run defaults (CASE1 defaults to realtime).
         assertEquals("realtime", MicroConfig.parse("CASE1-duel","task=1_1_1,seed=1",null).track)

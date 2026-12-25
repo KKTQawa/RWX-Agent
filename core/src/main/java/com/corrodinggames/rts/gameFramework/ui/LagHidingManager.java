@@ -20,7 +20,7 @@ public class LagHidingManager {
 
     /* JADX INFO: renamed from: a */
     public static UnitSnapshot getSnapshotByUnitId(long j) {
-        Object[] objArrA = snapshots.a();
+        Object[] objArrA = snapshots.getElements();
         for (int i = snapshots.size - 1; i >= 0; i--) {
             UnitSnapshot unitSnapshot = (UnitSnapshot) objArrA[i];
             if (unitSnapshot.unitId == j) {
@@ -50,10 +50,10 @@ public class LagHidingManager {
             return;
         }
         UnitSnapshot unitSnapshotA = getOrCreateSnapshot(baseUnit);
-        unitSnapshotA.ammo += unitPrice.f;
-        unitSnapshotA.unitFlags = unitPrice.c(unitSnapshotA.unitFlags);
-        if (!unitPrice.k.c()) {
-            unitSnapshotA.resources = StoredResources.b(unitSnapshotA.resources, unitPrice.k);
+        unitSnapshotA.ammo += unitPrice.ammo;
+        unitSnapshotA.unitFlags = unitPrice.modifyFlags(unitSnapshotA.unitFlags);
+        if (!unitPrice.resources.isEmpty()) {
+            unitSnapshotA.resources = StoredResources.subtract(unitSnapshotA.resources, unitPrice.resources);
         }
     }
 
@@ -63,10 +63,10 @@ public class LagHidingManager {
             return;
         }
         UnitSnapshot unitSnapshotA = getOrCreateSnapshot(baseUnit);
-        unitSnapshotA.ammo -= unitPrice.f;
-        unitSnapshotA.unitFlags = unitPrice.c(unitSnapshotA.unitFlags);
-        if (!unitPrice.k.c()) {
-            unitSnapshotA.resources = StoredResources.a(unitSnapshotA.resources, unitPrice.k);
+        unitSnapshotA.ammo -= unitPrice.ammo;
+        unitSnapshotA.unitFlags = unitPrice.modifyFlags(unitSnapshotA.unitFlags);
+        if (!unitPrice.resources.isEmpty()) {
+            unitSnapshotA.resources = StoredResources.combine(unitSnapshotA.resources, unitPrice.resources);
         }
         if (snapshots.size > 0) {
         }
@@ -80,12 +80,12 @@ public class LagHidingManager {
             placeholderUnit.ammo = unitSnapshotA.ammo;
             placeholderUnit.unitFlags = unitSnapshotA.unitFlags;
             StoredResources unitAICombatRange = placeholderUnit.getCustomResources();
-            placeholderUnit.a(unitSnapshotA.resources);
-            boolean zB = unitPrice.b(placeholderUnit);
-            placeholderUnit.a(unitAICombatRange);
+            placeholderUnit.setCustomResources(unitSnapshotA.resources);
+            boolean zB = unitPrice.canAfford(placeholderUnit);
+            placeholderUnit.setCustomResources(unitAICombatRange);
             return zB;
         }
-        return unitPrice.b(baseUnit);
+        return unitPrice.canAfford(baseUnit);
     }
 
     /* JADX INFO: renamed from: a */

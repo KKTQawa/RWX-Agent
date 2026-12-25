@@ -28,9 +28,9 @@ public final class RwxIncomeRate {
     /** Credits per game second for one team. */
     public static double perSecond(PlayerTeam team, GameEngine engine) {
         if (team == null) return 0.0;
-        double perPeriod = team.b(com.corrodinggames.rts.game.units.custom.condition.resources.Resource.D)
+        double perPeriod = team.b(com.corrodinggames.rts.game.units.custom.condition.resources.Resource.CREDITS)
                 - team.getResourceDrainRate(
-                        com.corrodinggames.rts.game.units.custom.condition.resources.Resource.D);
+                        com.corrodinggames.rts.game.units.custom.condition.resources.Resource.CREDITS);
         return perSecond(perPeriod, engine);
     }
 

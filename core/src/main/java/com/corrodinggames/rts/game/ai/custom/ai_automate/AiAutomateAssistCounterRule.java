@@ -108,8 +108,8 @@ final class AssistCounterRule implements AiAutomateRule {
     }
 
     private static boolean attackable(AiAutomate runtime, OrderableUnit unit, BaseUnit target) {
-        if (!unit.canAttack() || unit.attackMode == AttackMode.holdFire || !target.d(runtime.team())
-                || target.t() || !unit.b(target, true) || !unit.canAttackUnitType(target)
+        if (!unit.canAttack() || unit.attackMode == AttackMode.holdFire || !target.isVisibleToTeam(runtime.team())
+                || target.isUnselectable() || !unit.b(target, true) || !unit.canAttackUnitType(target)
                 || !unit.canEngageTargetWithMovement(target)) return false;
         float distance = AiAutomateSupport.distance(unit.posX, unit.posY, target.posX, target.posY);
         if (distance <= unit.getEngagementRange(target)) return true;

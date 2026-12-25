@@ -97,11 +97,11 @@ public final class Case2Lte implements MicroCase {
     public static int incomeOf(int level) {
         return (int)Math.round(((OrderableUnit)BaseUnit.getPrototypeForUnitType(type(level))).getCreditIncomeRate());
     }
-    public static int level(BaseUnit u){for(int n=1;n<=3;n++)if(u.r()==type(n))return n;return 0;}
+    public static int level(BaseUnit u){for(int n=1;n<=3;n++)if(u.getUnitType()==type(n))return n;return 0;}
     public static AbstractUnitAction upgrade(OrderableUnit u) {
         int next=level(u)+1;
         for(Object item:u.getAvailableActions())if(item instanceof CustomAction action
-                &&action.actionDef.convertTo!=null&&action.actionDef.convertTo.c()==type(next))return action;
+                &&action.actionDef.convertTo!=null&&action.actionDef.convertTo.getUnitType()==type(next))return action;
         throw new IllegalStateException("Missing standard extractor upgrade");
     }
     /** PathCostMap blocks the res_pool tile for LAND, so the builder stands on a neighbour. */
@@ -174,7 +174,7 @@ public final class Case2Lte implements MicroCase {
                 "enemyPolicy",null,"incomeClock",map("generationPeriodTicks",40,"nominalTicksPerSecond",60,"gameMsPerTick",16));
     }
     @Override public void setup(Map<String,Object> meta,GameEngine e) {
-        for(BaseUnit u:new ArrayList<>(BaseUnit.bE))u.remove();GameObject.dL();
+        for(BaseUnit u:new ArrayList<>(BaseUnit.bE))u.remove();GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();
         // Remove unused player slots too: this case has no opponent or AI team.
         for(PlayerTeam team:PlayerTeam.getSortedTeams(true))if(team.teamId>=0)team.removeFromTeamRegistry();
         float spawn=((Number)meta.get("mapSize")).floatValue()*TILE/2f;
@@ -183,9 +183,9 @@ public final class Case2Lte implements MicroCase {
         e.tileMap.fogEnabled=false;e.tileMap.fogPeriodicMaintenanceEnabled=false;e.tileMap.fogRenderActive=false;
         e.hasWonGame=false;e.hasLostGame=false;e.isStopped=false;e.isPaused=false;e.currentTick=0;e.gameTimeMillis=0;
         e.networkEngine.nextUnitId=1000;
-        OrderableUnit builder=(OrderableUnit)UnitTypeEnum.builder.a();builder.setUnitTeam(self);
-        builder.posX=spawn;builder.posY=spawn;builder.rotationSpeed=0;builder.buildProgress=1;builder.n();PlayerTeam.c(builder);
-        GameObject.dL();e.unitSpatialIndex.a();e.pathfindingEngine.a(e.tileMap,false);
+        OrderableUnit builder=(OrderableUnit)UnitTypeEnum.builder.createUnitInstance();builder.setUnitTeam(self);
+        builder.posX=spawn;builder.posY=spawn;builder.rotationSpeed=0;builder.buildProgress=1;builder.initializeAfterPlacement();PlayerTeam.c(builder);
+        GameObject.commitAndGetGameObjects(); BaseUnit.commitPendingUnitChanges();e.unitSpatialIndex.a();e.pathfindingEngine.setupMapCosts(e.tileMap, false);
         UnitType t1=type(1);OrderableUnit probe=(OrderableUnit)BaseUnit.getPrototypeForUnitType(t1);
         AiMapGraph land=AiMapGraph.of(UnitMovementType.LAND);
         if(land==null)throw new IllegalStateException("LAND path map is not ready");
@@ -205,13 +205,13 @@ public final class Case2Lte implements MicroCase {
             AbstractUnitAction action=level<3?upgrade(unit):null;
             if(action!=null)allowed.add(action.getActionIdString());
             else for(Object a:unit.getAvailableActions())forbidden.add(((AbstractUnitAction)a).getActionIdString());
-            economy.add(map("level",level,"type",unit.r().v(),"incomePerSecond",unit.getCreditIncomeRate(),
+            economy.add(map("level",level,"type",unit.getUnitType().getUnitTypeId(),"incomePerSecond",unit.getCreditIncomeRate(),
                     "buildCost",level==1?build.getCostAmount():null,"buildWorkTicks",level==1?1.0/builder.getRepairProgressRate(unit):null,
                     "upgradeActionId",action==null?null:action.getActionIdString(),"upgradeCost",action==null?null:action.getCostAmount(),
-                    "upgradeWorkTicks",action==null?null:1.0/((PopupQueueAction)action).K(),"upgradeRequires","completed, queue empty, sufficient credits"));
+                    "upgradeWorkTicks",action==null?null:1.0/((PopupQueueAction)action).getProgressPerTick(),"upgradeRequires","completed, queue empty, sufficient credits"));
         }
         double maximum=((Number)economy.get(2).get("incomePerSecond")).doubleValue()*nodes.size();
-        double initial=self.b(com.corrodinggames.rts.game.units.custom.condition.resources.Resource.D);
+        double initial=self.b(com.corrodinggames.rts.game.units.custom.condition.resources.Resource.CREDITS);
         int target=((Number)meta.get("targetIncomePerSecond")).intValue();
         if(initial>=target||maximum<target||self.credits<build.getCostAmount())
             throw new IllegalStateException("Unreachable LTE task: target="+target+" maximum="+maximum);

@@ -16,7 +16,7 @@ data class UnitRuntimeState(
     val ref: UnitRuntimeRef,
     val position: WorldPosition,
     val rotationDegrees: Float,
-    val typeId: String = ref.definitionId?.value.orEmpty(),
+    val typeId: String = ref.definitionId.orEmpty(),
     val health: Float = 0f,
     val maxHealth: Float = 0f,
     val shield: Float = 0f,
@@ -28,13 +28,18 @@ data class UnitRuntimeState(
     val radius: Float = 0f,
     val destroyed: Boolean = false,
     val orderable: Boolean = false,
+    val alive: Boolean = !destroyed,
+    val excludedFromDefeat: Boolean = false,
+    val transported: Boolean = false,
+    val attached: Boolean = false,
+    val airborne: Boolean = false,
     val canMove: Boolean? = null,
     val canAttack: Boolean? = null,
     val isBuilding: Boolean = false,
     val isBuilder: Boolean = false,
     val isFactory: Boolean = false,
-    val currentTargetId: UnitInstanceId? = null,
-    val tags: Set<Tag> = emptySet(),
+    val currentTargetId: Long? = null,
+    val tags: Set<String> = emptySet(),
     val availableActions: List<UnitAvailableAction> = emptyList(),
     val properties: kotlin.collections.Map<String, Any?> = emptyMap(),
 )
@@ -57,7 +62,7 @@ data class UnitAvailableAction(
 
 data class UnitQuery(
     val teamId: Int? = null,
-    val definitionIds: Set<UnitId> = emptySet(),
+    val definitionIds: Set<String> = emptySet(),
     val includeDestroyed: Boolean = false,
     val center: WorldPosition? = null,
     val radius: Float? = null,
@@ -70,8 +75,21 @@ data class UnitQuery(
     }
 }
 
+/** Geometry and participation flags without action lists or detailed unit statistics. */
+data class UnitPresence(
+    val instanceId: Long,
+    val teamId: Int,
+    val position: WorldPosition,
+    val alive: Boolean,
+    val orderable: Boolean,
+    val excludedFromDefeat: Boolean,
+    val transported: Boolean,
+    val attached: Boolean,
+    val airborne: Boolean,
+)
+
 data class UnitSpawnRequest(
-    val unitId: UnitId,
+    val unitId: String,
     val teamId: Int,
     val position: WorldPosition,
     val rotationDegrees: Float = 0f,
@@ -106,13 +124,18 @@ data class UnitRuntimeUpdate(
     }
 }
 
-/** Deterministic simulation-thread access to unit snapshots and primitive mutations. */
 interface UnitWorld {
     /** Returns the current live state, or null when the unit is destroyed or no longer tracked. */
     fun state(ref: UnitRuntimeRef): UnitRuntimeState?
 
-    /** Returns matching units ordered by [UnitInstanceId]. */
+    /** Returns matching units ordered by [UnitRuntimeRef.instanceId]. */
     fun query(query: UnitQuery = UnitQuery()): List<UnitRuntimeState>
+    fun presence(query: UnitQuery = UnitQuery()): List<UnitPresence> = query(query).map {
+        UnitPresence(
+            it.ref.instanceId, it.ref.teamId, it.position, it.alive, it.orderable,
+            it.excludedFromDefeat, it.transported, it.attached, it.airborne
+        )
+    }
 
     /** Returns false when the referenced unit is no longer live. */
     fun teleport(ref: UnitRuntimeRef, destination: WorldPosition): Boolean
